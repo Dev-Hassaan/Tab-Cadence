@@ -8,6 +8,7 @@ import type {
 
 const FLUSH_ALARM_NAME = 'tab-cadence-flush'
 const IDLE_THRESHOLD_SECONDS = 60
+const POPUP_PORT_NAME = 'tab-cadence-popup'
 
 const EMPTY_SESSION: ActiveSession = {
   domain: null,
@@ -19,6 +20,22 @@ const EMPTY_SESSION: ActiveSession = {
 }
 
 let operationQueue: Promise<unknown> = Promise.resolve()
+let openPopupPorts = 0
+
+async function isPopupOpen(): Promise<boolean> {
+  if (openPopupPorts > 0) return true
+  if (typeof chrome.runtime.getContexts === 'function') {
+    try {
+      const contexts = await chrome.runtime.getContexts({
+        contextTypes: ['POPUP'],
+      })
+      return contexts.length > 0
+    } catch {
+      return false
+    }
+  }
+  return false
+}
 
 function enqueue<T>(task: () => Promise<T>): Promise<T> {
   const next = operationQueue.then(task, task)
@@ -179,7 +196,10 @@ async function pauseTracking(now: number): Promise<StorageSchema> {
   return storage
 }
 
-async function syncActiveTab(now: number): Promise<StorageSchema> {
+async function syncActiveTab(
+  now: number,
+  allowPopupFocus = false,
+): Promise<StorageSchema> {
   const idleState = await chrome.idle.queryState(IDLE_THRESHOLD_SECONDS)
   if (idleState !== 'active') {
     return pauseTracking(now)
@@ -187,17 +207,27 @@ async function syncActiveTab(now: number): Promise<StorageSchema> {
 
   let focusedWindow: chrome.windows.Window | null = null
   try {
-    focusedWindow = await chrome.windows.getLastFocused({ populate: false })
+    focusedWindow = await chrome.windows.getLastFocused({
+      populate: false,
+      windowTypes: ['normal'],
+    })
   } catch {
     return pauseTracking(now)
   }
 
   if (
     !focusedWindow ||
-    !focusedWindow.focused ||
     focusedWindow.id === undefined ||
     focusedWindow.id === chrome.windows.WINDOW_ID_NONE
   ) {
+    return pauseTracking(now)
+  }
+
+  const popupOpen = allowPopupFocus || (await isPopupOpen())
+  const windowVisibleWithPopup =
+    popupOpen && focusedWindow.state !== 'minimized'
+
+  if (!focusedWindow.focused && !windowVisibleWithPopup) {
     return pauseTracking(now)
   }
 
@@ -301,12 +331,17 @@ chrome.tabs.onRemoved.addListener(() => {
   void enqueue(() => syncActiveTab(Date.now()))
 })
 
-chrome.windows.onFocusChanged.addListener((windowId) => {
-  if (windowId === chrome.windows.WINDOW_ID_NONE) {
-    void enqueue(() => pauseTracking(Date.now()))
-  } else {
+chrome.windows.onFocusChanged.addListener(() => {
+  void enqueue(() => syncActiveTab(Date.now()))
+})
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== POPUP_PORT_NAME) return
+  openPopupPorts += 1
+  port.onDisconnect.addListener(() => {
+    openPopupPorts = Math.max(0, openPopupPorts - 1)
     void enqueue(() => syncActiveTab(Date.now()))
-  }
+  })
 })
 
 chrome.idle.onStateChanged.addListener((state) => {
@@ -331,7 +366,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
   if (message.type === 'GET_LIVE_STATE') {
     enqueue(async () => {
       const now = Date.now()
-      const storage = await syncActiveTab(now)
+      const storage = await syncActiveTab(now, true)
       return buildLiveState(storage, now)
     })
       .then((liveState) => sendResponse(liveState))

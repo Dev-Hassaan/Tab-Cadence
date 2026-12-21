@@ -85,6 +85,7 @@ export function useLiveStats(): UseLiveStatsResult {
   useEffect(() => {
     if (isPreviewMode) return
 
+    const port = chrome.runtime.connect({ name: 'tab-cadence-popup' })
     let cancelled = false
 
     const hydrate = async () => {
@@ -178,6 +179,7 @@ export function useLiveStats(): UseLiveStatsResult {
     return () => {
       cancelled = true
       chrome.storage.onChanged.removeListener(handleStorageChange)
+      port.disconnect()
     }
   }, [isPreviewMode])
 

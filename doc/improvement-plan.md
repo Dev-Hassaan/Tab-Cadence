@@ -1,6 +1,6 @@
 # Tab Cadence — Improvement & Cleanup Plan
 
-Welcome! Since this is your first Chrome extension, this plan is written in plain language and kept **flexible**. Items 1–4 below have been **applied** to the project, and Item 5 is ready whenever you want to test the real extension in Chrome.
+Welcome! Since this is your first Chrome extension, this plan is written in plain language and kept **flexible**. Items 1–4 and Item 6 have been **applied** to the project, and Item 5 has been tested in Chrome.
 
 ---
 
@@ -97,11 +97,23 @@ There are two ways to view Tab Cadence:
 
 Whenever you're ready to try the real extension in Chrome, here is the easy 5-step checklist:
 
-- [ ] **1. Build it:** Run `npm run build` (or `npm.cmd run build` on Windows PowerShell). This creates the `dist/` folder.
-- [ ] **2. Open Chrome extensions:** Visit `chrome://extensions` and turn on **Developer mode** (top-right toggle).
-- [ ] **3. Load it:** Click **Load unpacked** and choose the `dist/` folder.
-- [ ] **4. Browse a few real sites:** Pin **Tab Cadence** from the puzzle-piece menu, visit 2–3 websites, wait a few seconds, and open the popup to watch real time appear.
+- [x] **1. Build it:** Run `npm run build` (or `npm.cmd run build` on Windows PowerShell). This creates the `dist/` folder.
+- [x] **2. Open Chrome extensions:** Visit `chrome://extensions` and turn on **Developer mode** (top-right toggle).
+- [x] **3. Load it:** Click **Load unpacked** and choose the `dist/` folder.
+- [x] **4. Browse a few real sites:** Pin **Tab Cadence** from the puzzle-piece menu, visit 2–3 websites, wait a few seconds, and open the popup to watch real time appear.
 - [ ] **5. Peek under the hood (optional):** Back on `chrome://extensions`, click **Inspect views: service worker** to see the background helper, and click the **Reload** button on the Tab Cadence card anytime after rebuilding.
+
+---
+
+## Item 6: Keep Timer Ticking While Popup Is Open (Windows Focus Fix)
+
+### What happened
+On Windows, Chrome treats an extension popup like a tiny separate window floating above the browser. Clicking the **Tab Cadence** icon briefly moves focus off the main Chrome window onto the popup, which tricked our background helper into thinking you had left Chrome and showing **Paused — Idle / unfocused**.
+
+### How we fixed it
+- Uses Chrome's built-in `chrome.runtime.getContexts` check plus a tiny open/close connection (`port`) between `src/hooks/useLiveStats.ts` and `src/background/service-worker.ts` — **zero extra permissions** needed in `manifest.json`.
+- While Tab Cadence's own popup is open on a normal, non-minimized browser window, the active website timer keeps ticking live so users immediately see it working.
+- It still pauses right away if you switch to another app (which closes the popup), minimize Chrome, sit idle for 60 seconds, or view an internal page (`chrome://`, `edge://`, `about:`, or New Tab).
 
 ---
 
@@ -113,10 +125,19 @@ Whenever you're ready to try the real extension in Chrome, here is the easy 5-st
 | **2** | Icon setup | **Option B — Single Icon Pack** (Material Symbols only; replace Lucide on `shadcn/ui` additions) |
 | **3** | Unused `button.tsx` / `card.tsx` | **Option A — Keep for Phase 2** (require 0 lint errors for now) |
 | **4** | Scoping the `400px` CSS width rule | **Option A — Wait for Phase 2** (scope & add responsiveness alongside the Dashboard) |
-| **5** | Try loading `dist/` in Chrome | Ready whenever you are |
+| **5** | Try loading `dist/` in Chrome | Loaded & tested on real sites |
+| **6** | Keep timer ticking while popup is open | **Applied** (Windows popup-focus fix, no extra permissions) |
 
 ### Status (Applied)
 - [x] Updated `AGENT.md` with the finalized 6-rule draft above (which also removes the `ARCHITECTURE.md` line).
 - [x] Uninstalled the unused `lucide-react` package (`npm.cmd uninstall lucide-react`).
 - [x] Kept `button.tsx`, `card.tsx`, and `src/styles/tokens.css` untouched for Phase 2.
-- [ ] Item 5: Load `dist/` in `chrome://extensions` whenever you're ready to try real tab tracking.
+- [x] Item 5: Loaded `dist/` in `chrome://extensions` and tested real tab tracking.
+- [x] Item 6: Fixed the Windows popup-focus pause issue so active websites keep ticking while the popup is open.
+- [x] Verified live ticking on real websites in Chrome (while `chrome://newtab/` and internal browser pages stay intentionally paused).
+
+### Future Optimization Note (Saved for Phase 2+)
+When Tab Cadence grows with the full-page Dashboard and extra components, revisit popup bundle size (`dist/assets/popup-*.js`, ~733 kB uncompressed / ~232 kB compressed today):
+- **Level 1 (Quick cleanup):** Switch `import * as RechartsPrimitive from "recharts"` in `src/components/ui/chart.tsx` to named imports, and replace simple popup fade/width animations with lightweight CSS transitions.
+- **Level 2 (Code splitting):** Configure `vite.config.ts` to split heavy libraries (React, Recharts) into separate chunks while keeping `dist/service-worker.js` standalone.
+- **Level 3 (Ultra-fast popup):** Use a tiny pure-SVG donut chart inside the `400px` popup and save Recharts for the Phase 2 full-page Dashboard.
