@@ -1,26 +1,27 @@
-import type {
-  ActiveSession,
-  DailyRecord,
-  LiveTrackingState,
-  RuntimeMessage,
-  StorageSchema,
-} from '../types/tracking'
+import type { LiveTrackingState, RuntimeMessage } from '../types/tracking'
+import { mergeImportedRecords, validateImportDailyRecords } from './backup'
+import {
+  type BackgroundStorage,
+  EMPTY_SESSION,
+  ensureDailyRecord,
+  extractTrackableDomain,
+  flushElapsed,
+  getLocalDateKey,
+  isDomainExcluded,
+  isPlainObject,
+  normalizeThemePreference,
+  pruneOldRecords,
+  readStorage,
+  sanitizeSettings,
+  writeStorage,
+} from './storage'
 
 const FLUSH_ALARM_NAME = 'tab-cadence-flush'
-const IDLE_THRESHOLD_SECONDS = 60
 const POPUP_PORT_NAME = 'tab-cadence-popup'
-
-const EMPTY_SESSION: ActiveSession = {
-  domain: null,
-  tabId: null,
-  windowId: null,
-  sessionStartTimestamp: null,
-  lastTickTimestamp: null,
-  isPaused: true,
-}
 
 let operationQueue: Promise<unknown> = Promise.resolve()
 let openPopupPorts = 0
+let lastPruneDateKey: string | null = null
 
 async function isPopupOpen(): Promise<boolean> {
   if (openPopupPorts > 0) return true
@@ -43,152 +44,24 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
   return next
 }
 
-function getLocalDateKey(date = new Date()): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+function maybePruneOnRollover(storage: BackgroundStorage, now: number): boolean {
+  const todayKey = getLocalDateKey(new Date(now))
+  if (lastPruneDateKey === todayKey) return false
+  lastPruneDateKey = todayKey
+  return pruneOldRecords(storage.dailyRecords, storage.settings.retentionDays, now)
 }
 
-function extractTrackableDomain(rawUrl?: string): string | null {
-  if (!rawUrl) return null
-
-  try {
-    const parsed = new URL(rawUrl)
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return null
-    }
-    const hostname = parsed.hostname.toLowerCase().replace(/^www\./, '')
-    if (!hostname || hostname === 'newtab' || hostname === 'localhost.invalid') {
-      return null
-    }
-    return hostname
-  } catch {
-    return null
-  }
-}
-
-function ensureDailyRecord(
-  dailyRecords: Record<string, DailyRecord>,
-  dateKey: string,
-): DailyRecord {
-  if (!dailyRecords[dateKey]) {
-    dailyRecords[dateKey] = {
-      date: dateKey,
-      totalSeconds: 0,
-      domains: {},
-    }
-  }
-  return dailyRecords[dateKey]
-}
-
-function addSecondsToRecord(
-  dailyRecords: Record<string, DailyRecord>,
-  dateKey: string,
-  domain: string,
-  seconds: number,
-  timestamp: number,
-): void {
-  if (seconds <= 0) return
-  const record = ensureDailyRecord(dailyRecords, dateKey)
-  if (!record.domains[domain]) {
-    record.domains[domain] = {
-      domain,
-      seconds: 0,
-      visits: 0,
-      lastVisited: timestamp,
-    }
-  }
-  record.domains[domain].seconds += seconds
-  record.domains[domain].lastVisited = timestamp
-  record.totalSeconds += seconds
-}
-
-function flushElapsed(
-  storage: StorageSchema,
+async function pauseTracking(
   now: number,
-  snapToNow: boolean,
-): boolean {
-  const session = storage.activeSession
-  if (
-    !session.domain ||
-    session.isPaused ||
-    session.lastTickTimestamp === null
-  ) {
-    return false
-  }
-
-  const elapsedMs = now - session.lastTickTimestamp
-  if (elapsedMs < 1000) {
-    if (snapToNow) {
-      session.lastTickTimestamp = now
-      return true
-    }
-    return false
-  }
-
-  const wholeSeconds = Math.floor(elapsedMs / 1000)
-  let cursorMs = session.lastTickTimestamp
-  let remainingSeconds = wholeSeconds
-
-  while (remainingSeconds > 0) {
-    const cursorDate = new Date(cursorMs)
-    const dateKey = getLocalDateKey(cursorDate)
-    const nextMidnight = new Date(
-      cursorDate.getFullYear(),
-      cursorDate.getMonth(),
-      cursorDate.getDate() + 1,
-    ).getTime()
-    const secondsUntilMidnight = Math.ceil((nextMidnight - cursorMs) / 1000)
-    const chunk = Math.min(remainingSeconds, Math.max(1, secondsUntilMidnight))
-    const chunkEndMs = cursorMs + chunk * 1000
-
-    addSecondsToRecord(
-      storage.dailyRecords,
-      dateKey,
-      session.domain,
-      chunk,
-      Math.min(chunkEndMs, now),
-    )
-
-    cursorMs = chunkEndMs
-    remainingSeconds -= chunk
-  }
-
-  session.lastTickTimestamp = snapToNow
-    ? now
-    : session.lastTickTimestamp + wholeSeconds * 1000
-
-  return true
-}
-
-async function readStorage(): Promise<StorageSchema> {
-  const raw = await chrome.storage.local.get(['dailyRecords', 'activeSession', 'theme'])
-  const dailyRecords =
-    (raw.dailyRecords as Record<string, DailyRecord> | undefined) ?? {}
-  const activeSession =
-    (raw.activeSession as ActiveSession | undefined) ?? { ...EMPTY_SESSION }
-
-  return {
-    dailyRecords,
-    activeSession,
-    theme: raw.theme === 'dark' || raw.theme === 'light' ? raw.theme : undefined,
-  }
-}
-
-async function writeStorage(storage: StorageSchema): Promise<void> {
-  await chrome.storage.local.set({
-    dailyRecords: storage.dailyRecords,
-    activeSession: storage.activeSession,
-  })
-}
-
-async function pauseTracking(now: number): Promise<StorageSchema> {
-  const storage = await readStorage()
+  existingStorage?: BackgroundStorage,
+  alreadyDirty = false,
+): Promise<BackgroundStorage> {
+  const storage = existingStorage ?? (await readStorage())
+  const pruned = existingStorage ? alreadyDirty : maybePruneOnRollover(storage, now)
   const hadActive = !storage.activeSession.isPaused || storage.activeSession.domain !== null
   const flushed = flushElapsed(storage, now, true)
 
-  if (hadActive || flushed) {
+  if (hadActive || flushed || pruned) {
     storage.activeSession = { ...EMPTY_SESSION }
     await writeStorage(storage)
   }
@@ -199,10 +72,19 @@ async function pauseTracking(now: number): Promise<StorageSchema> {
 async function syncActiveTab(
   now: number,
   allowPopupFocus = false,
-): Promise<StorageSchema> {
-  const idleState = await chrome.idle.queryState(IDLE_THRESHOLD_SECONDS)
+  existingStorage?: BackgroundStorage,
+  alreadyDirty = false,
+): Promise<BackgroundStorage> {
+  const storage = existingStorage ?? (await readStorage())
+  const pruned = alreadyDirty || maybePruneOnRollover(storage, now)
+
+  if (storage.settings.isTrackingPaused) {
+    return pauseTracking(now, storage, pruned)
+  }
+
+  const idleState = await chrome.idle.queryState(storage.settings.idleTimeoutSeconds)
   if (idleState !== 'active') {
-    return pauseTracking(now)
+    return pauseTracking(now, storage, pruned)
   }
 
   let focusedWindow: chrome.windows.Window | null = null
@@ -212,7 +94,7 @@ async function syncActiveTab(
       windowTypes: ['normal'],
     })
   } catch {
-    return pauseTracking(now)
+    return pauseTracking(now, storage, pruned)
   }
 
   if (
@@ -220,15 +102,13 @@ async function syncActiveTab(
     focusedWindow.id === undefined ||
     focusedWindow.id === chrome.windows.WINDOW_ID_NONE
   ) {
-    return pauseTracking(now)
+    return pauseTracking(now, storage, pruned)
   }
 
   const popupOpen = allowPopupFocus || (await isPopupOpen())
-  const windowVisibleWithPopup =
-    popupOpen && focusedWindow.state !== 'minimized'
-
+  const windowVisibleWithPopup = popupOpen && focusedWindow.state !== 'minimized'
   if (!focusedWindow.focused && !windowVisibleWithPopup) {
-    return pauseTracking(now)
+    return pauseTracking(now, storage, pruned)
   }
 
   const [activeTab] = await chrome.tabs.query({
@@ -237,22 +117,23 @@ async function syncActiveTab(
   })
 
   const domain = extractTrackableDomain(activeTab?.url)
-  if (!activeTab || activeTab.id === undefined || !domain) {
-    return pauseTracking(now)
+  if (
+    !activeTab ||
+    activeTab.id === undefined ||
+    !domain ||
+    isDomainExcluded(domain, storage.settings.excludedDomains)
+  ) {
+    return pauseTracking(now, storage, pruned)
   }
 
-  const storage = await readStorage()
   const session = storage.activeSession
-  const sameDomainActive =
-    !session.isPaused && session.domain === domain
-
-  if (sameDomainActive) {
+  if (!session.isPaused && session.domain === domain) {
     const flushed = flushElapsed(storage, now, false)
     const targetChanged =
       session.tabId !== activeTab.id || session.windowId !== focusedWindow.id
     session.tabId = activeTab.id
     session.windowId = focusedWindow.id
-    if (flushed || targetChanged) {
+    if (flushed || targetChanged || pruned) {
       await writeStorage(storage)
     }
     return storage
@@ -263,12 +144,7 @@ async function syncActiveTab(
   const todayKey = getLocalDateKey(new Date(now))
   const todayRecord = ensureDailyRecord(storage.dailyRecords, todayKey)
   if (!todayRecord.domains[domain]) {
-    todayRecord.domains[domain] = {
-      domain,
-      seconds: 0,
-      visits: 0,
-      lastVisited: now,
-    }
+    todayRecord.domains[domain] = { domain, seconds: 0, visits: 0, lastVisited: now }
   }
   todayRecord.domains[domain].visits += 1
   todayRecord.domains[domain].lastVisited = now
@@ -286,11 +162,10 @@ async function syncActiveTab(
   return storage
 }
 
-function buildLiveState(storage: StorageSchema, now: number): LiveTrackingState {
+function buildLiveState(storage: BackgroundStorage, now: number): LiveTrackingState {
   const todayKey = getLocalDateKey(new Date(now))
   const todayStats = ensureDailyRecord(storage.dailyRecords, todayKey)
   const session = storage.activeSession
-
   return {
     activeDomain: session.isPaused ? null : session.domain,
     sessionStartTimestamp: session.isPaused ? null : session.sessionStartTimestamp,
@@ -300,7 +175,8 @@ function buildLiveState(storage: StorageSchema, now: number): LiveTrackingState 
 }
 
 async function ensureFlushAlarm(): Promise<void> {
-  chrome.idle.setDetectionInterval(IDLE_THRESHOLD_SECONDS)
+  const storage = await readStorage()
+  chrome.idle.setDetectionInterval(storage.settings.idleTimeoutSeconds)
   const existing = await chrome.alarms.get(FLUSH_ALARM_NAME)
   if (!existing) {
     await chrome.alarms.create(FLUSH_ALARM_NAME, { periodInMinutes: 0.5 })
@@ -345,11 +221,7 @@ chrome.runtime.onConnect.addListener((port) => {
 })
 
 chrome.idle.onStateChanged.addListener((state) => {
-  if (state === 'active') {
-    void enqueue(() => syncActiveTab(Date.now()))
-  } else {
-    void enqueue(() => pauseTracking(Date.now()))
-  }
+  void enqueue(() => (state === 'active' ? syncActiveTab(Date.now()) : pauseTracking(Date.now())))
 })
 
 chrome.alarms.onAlarm.addListener((alarm) => {
@@ -359,9 +231,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 })
 
 chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResponse) => {
-  if (!message || typeof message !== 'object') {
-    return false
-  }
+  if (!isPlainObject(message)) return false
 
   if (message.type === 'GET_LIVE_STATE') {
     enqueue(async () => {
@@ -371,26 +241,102 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
     })
       .then((liveState) => sendResponse(liveState))
       .catch(() => {
-        const now = Date.now()
-        const todayKey = getLocalDateKey(new Date(now))
         sendResponse({
           activeDomain: null,
           sessionStartTimestamp: null,
           lastTickTimestamp: null,
-          todayStats: { date: todayKey, totalSeconds: 0, domains: {} },
+          todayStats: { date: getLocalDateKey(), totalSeconds: 0, domains: {} },
         } satisfies LiveTrackingState)
       })
     return true
   }
 
   if (message.type === 'SET_THEME') {
-    const nextTheme = message.theme === 'dark' ? 'dark' : 'light'
+    const nextTheme = normalizeThemePreference(message.theme)
+    if (!nextTheme) {
+      sendResponse({ ok: false, error: 'Invalid theme preference.' })
+      return false
+    }
     enqueue(async () => {
       await chrome.storage.local.set({ theme: nextTheme })
-      return { ok: true }
+      return { ok: true, theme: nextTheme }
     })
       .then((result) => sendResponse(result))
       .catch(() => sendResponse({ ok: false }))
+    return true
+  }
+
+  if (message.type === 'UPDATE_SETTINGS') {
+    if (!isPlainObject(message.settings)) {
+      sendResponse({ ok: false, error: 'Invalid settings update.' })
+      return false
+    }
+    enqueue(async () => {
+      const now = Date.now()
+      const storage = await readStorage()
+      const prev = storage.settings
+      const next = sanitizeSettings(message.settings, prev)
+      storage.settings = next
+
+      if (next.idleTimeoutSeconds !== prev.idleTimeoutSeconds) {
+        chrome.idle.setDetectionInterval(next.idleTimeoutSeconds)
+      }
+      if (next.retentionDays !== null && next.retentionDays !== prev.retentionDays) {
+        lastPruneDateKey = getLocalDateKey(new Date(now))
+        pruneOldRecords(storage.dailyRecords, next.retentionDays, now)
+      }
+
+      await writeStorage(storage, true)
+
+      if (next.isTrackingPaused) {
+        await pauseTracking(now, storage, false)
+      } else {
+        await syncActiveTab(now, false, storage, false)
+      }
+
+      return { ok: true, settings: next }
+    })
+      .then((result) => sendResponse(result))
+      .catch(() => sendResponse({ ok: false, error: 'Failed to update settings.' }))
+    return true
+  }
+
+  if (message.type === 'IMPORT_DATA') {
+    enqueue(async () => {
+      const validation = validateImportDailyRecords(message.dailyRecords)
+      if (!validation.ok) return validation
+
+      const storage = await readStorage()
+      const prevIdle = storage.settings.idleTimeoutSeconds
+      mergeImportedRecords(storage.dailyRecords, validation.records)
+
+      let settingsUpdated = false
+      if (isPlainObject(message.settings)) {
+        storage.settings = sanitizeSettings(message.settings, storage.settings)
+        settingsUpdated = true
+        if (storage.settings.idleTimeoutSeconds !== prevIdle) {
+          chrome.idle.setDetectionInterval(storage.settings.idleTimeoutSeconds)
+        }
+      }
+
+      await writeStorage(storage, settingsUpdated)
+      return { ok: true, importedDays: validation.importedDays }
+    })
+      .then((result) => sendResponse(result))
+      .catch(() => sendResponse({ ok: false, error: 'Failed to import data.' }))
+    return true
+  }
+
+  if (message.type === 'CLEAR_HISTORY') {
+    enqueue(async () => {
+      await chrome.storage.local.set({
+        dailyRecords: {},
+        activeSession: { ...EMPTY_SESSION },
+      })
+      return { ok: true }
+    })
+      .then((result) => sendResponse(result))
+      .catch(() => sendResponse({ ok: false, error: 'Failed to clear history.' }))
     return true
   }
 
