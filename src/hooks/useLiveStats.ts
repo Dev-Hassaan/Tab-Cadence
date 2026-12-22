@@ -5,6 +5,7 @@ import type {
   DailyRecord,
   LiveTrackingState,
   ThemeMode,
+  ThemePreference,
 } from '../types/tracking'
 
 function getLocalDateKey(date = new Date()): string {
@@ -40,6 +41,14 @@ function getSystemTheme(): ThemeMode {
   return 'light'
 }
 
+function isThemePreference(value: unknown): value is ThemePreference {
+  return value === 'system' || value === 'light' || value === 'dark'
+}
+
+function resolveTheme(preference: ThemePreference): ThemeMode {
+  return preference === 'system' ? getSystemTheme() : preference
+}
+
 export interface UseLiveStatsResult {
   liveState: LiveTrackingState
   displayTodayStats: DailyRecord
@@ -54,7 +63,9 @@ export function useLiveStats(): UseLiveStatsResult {
   const isPreviewMode = !isExtensionRuntime()
   const [now, setNow] = useState(() => Date.now())
   const [isLoading, setIsLoading] = useState(!isPreviewMode)
-  const [theme, setTheme] = useState<ThemeMode>(getSystemTheme)
+  const [themePreference, setThemePreference] = useState<ThemePreference>('system')
+  const [systemTheme, setSystemTheme] = useState<ThemeMode>(getSystemTheme)
+  const theme: ThemeMode = themePreference === 'system' ? systemTheme : themePreference
   const [liveState, setLiveState] = useState<LiveTrackingState>(() =>
     isPreviewMode
       ? createMockLiveState()
@@ -65,6 +76,15 @@ export function useLiveStats(): UseLiveStatsResult {
           todayStats: createEmptyTodayRecord(),
         },
   )
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const handleChange = (event: MediaQueryListEvent) => {
+      setSystemTheme(event.matches ? 'dark' : 'light')
+    }
+    media.addEventListener('change', handleChange)
+    return () => media.removeEventListener('change', handleChange)
+  }, [])
 
   useEffect(() => {
     const root = document.documentElement
@@ -91,8 +111,8 @@ export function useLiveStats(): UseLiveStatsResult {
     const hydrate = async () => {
       try {
         const storedTheme = await chrome.storage.local.get('theme')
-        if (!cancelled && (storedTheme.theme === 'dark' || storedTheme.theme === 'light')) {
-          setTheme(storedTheme.theme)
+        if (!cancelled && isThemePreference(storedTheme.theme)) {
+          setThemePreference(storedTheme.theme)
         }
 
         const response = (await chrome.runtime.sendMessage({
@@ -135,8 +155,8 @@ export function useLiveStats(): UseLiveStatsResult {
     ) => {
       if (areaName !== 'local') return
 
-      if (changes.theme?.newValue === 'dark' || changes.theme?.newValue === 'light') {
-        setTheme(changes.theme.newValue)
+      if (isThemePreference(changes.theme?.newValue)) {
+        setThemePreference(changes.theme.newValue)
       }
 
       if (changes.dailyRecords || changes.activeSession) {
@@ -184,8 +204,8 @@ export function useLiveStats(): UseLiveStatsResult {
   }, [isPreviewMode])
 
   const toggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next: ThemeMode = prev === 'light' ? 'dark' : 'light'
+    setThemePreference((prev) => {
+      const next: ThemeMode = resolveTheme(prev) === 'light' ? 'dark' : 'light'
       if (!isPreviewMode) {
         void chrome.runtime.sendMessage({ type: 'SET_THEME', theme: next })
       }

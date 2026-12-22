@@ -35,6 +35,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         popup: fileURLToPath(new URL('./index.html', import.meta.url)),
+        dashboard: fileURLToPath(new URL('./dashboard.html', import.meta.url)),
         'service-worker': fileURLToPath(
           new URL('./src/background/service-worker.ts', import.meta.url),
         ),

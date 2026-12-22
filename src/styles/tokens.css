@@ -49,6 +49,13 @@
   --chart-5: #9334e6;
   --chart-6: #5f6368;
 
+  /* Heatmap Tonal Scale (Light Google Blue) */
+  --heatmap-0: #e4e9f2;
+  --heatmap-1: #d3e3fd;
+  --heatmap-2: #8ab4f8;
+  --heatmap-3: #4285f4;
+  --heatmap-4: #1a73e8;
+
   /* Shape Radii (M3 Expressive Scale) */
   --radius-xs: 4px;
   --radius-sm: 8px;
@@ -131,6 +138,13 @@
   --chart-5: #c58af9;
   --chart-6: #9aa0a6;
 
+  /* Heatmap Tonal Scale (Dark Google Blue) */
+  --heatmap-0: #282a2e;
+  --heatmap-1: #0c316e;
+  --heatmap-2: #174ea6;
+  --heatmap-3: #4285f4;
+  --heatmap-4: #8ab4f8;
+
   color-scheme: dark;
 }
 
@@ -161,6 +175,11 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-chart-6: var(--chart-6);
+  --color-heatmap-0: var(--heatmap-0);
+  --color-heatmap-1: var(--heatmap-1);
+  --color-heatmap-2: var(--heatmap-2);
+  --color-heatmap-3: var(--heatmap-3);
+  --color-heatmap-4: var(--heatmap-4);
   --radius-sm: var(--radius-xs);
   --radius-md: var(--radius-sm);
   --radius-lg: var(--radius-md);
@@ -175,15 +194,19 @@
 
   html,
   body {
-    width: var(--chrome-popup-width);
     margin: 0;
     padding: 0;
-    overflow-x: hidden;
     font-family: var(--font-sans);
     background-color: var(--surface);
     color: var(--on-surface);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  html.popup-page,
+  html.popup-page body {
+    width: var(--chrome-popup-width);
+    overflow-x: hidden;
   }
 }
 

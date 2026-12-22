@@ -13,6 +13,30 @@ interface HeaderProps {
 export function Header({ theme, isPreviewMode, onToggleTheme }: HeaderProps) {
   const isDark = theme === 'dark'
 
+  const handleOpenDashboard = async () => {
+    if (isPreviewMode || typeof chrome === 'undefined' || !chrome.tabs) {
+      window.open('./dashboard.html#/dashboard', '_blank', 'noopener,noreferrer')
+      return
+    }
+
+    const baseUrl = chrome.runtime.getURL('dashboard.html')
+    try {
+      const tabs = await chrome.tabs.query({ url: `${baseUrl}*` })
+      const existing = tabs.find((tab) => tab.id !== undefined)
+      if (existing && existing.id !== undefined) {
+        await chrome.tabs.update(existing.id, { active: true })
+        if (existing.windowId !== undefined) {
+          await chrome.windows.update(existing.windowId, { focused: true })
+        }
+        return
+      }
+    } catch {
+      // Fall through to opening a fresh dashboard tab.
+    }
+
+    await chrome.tabs.create({ url: `${baseUrl}#/dashboard` })
+  }
+
   return (
     <header className="flex shrink-0 items-center justify-between px-4 py-3">
       <div className="flex min-w-0 items-center gap-2.5">
@@ -48,10 +72,10 @@ export function Header({ theme, isPreviewMode, onToggleTheme }: HeaderProps) {
 
         <button
           type="button"
-          disabled
-          title="Dashboard coming in Phase 2"
-          aria-label="Open Dashboard (coming in Phase 2)"
-          className="flex h-9 cursor-not-allowed items-center gap-1.5 rounded-[var(--radius-full)] border border-[var(--outline-variant)] bg-[var(--surface-container-low)] px-3 text-xs font-medium text-[var(--on-surface-variant)] opacity-55"
+          onClick={() => void handleOpenDashboard()}
+          title="Open Dashboard"
+          aria-label="Open Dashboard"
+          className="flex h-9 cursor-pointer items-center gap-1.5 rounded-[var(--radius-full)] bg-[var(--secondary-container)] px-3 text-xs font-medium text-[var(--on-secondary-container)] transition-colors hover:bg-[var(--primary-container)] hover:text-[var(--on-primary-container)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
         >
           <Dashboard className="h-4 w-4 fill-current" aria-hidden="true" />
           <span>Dashboard</span>
