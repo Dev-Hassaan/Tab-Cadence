@@ -1,37 +1,9 @@
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
 import { useDashboardData, type UseDashboardDataResult } from '../hooks/useDashboardData'
 import { NavigationRail } from './components/NavigationRail'
 import { OverviewPage } from './components/OverviewPage'
-
-function SettingsPlaceholder({ data }: { data: UseDashboardDataResult }) {
-  return (
-    <section className="mx-auto flex w-full max-w-[680px] flex-col gap-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-[var(--on-surface)]">
-          Settings
-        </h1>
-        <p className="text-sm text-[var(--on-surface-variant)]">
-          Manage tracking preferences, exclusions, appearance, and local backups.
-        </p>
-      </header>
-      <Card className="bg-[var(--surface-container-low)]">
-        <CardHeader>
-          <CardTitle>Settings Shell Ready</CardTitle>
-          <CardDescription>
-            Idle timeout: {data.settings.idleTimeoutSeconds}s · Tracking:{' '}
-            {data.settings.isTrackingPaused ? 'Paused' : 'Active'} · Excluded:{' '}
-            {data.settings.excludedDomains.length}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-sm text-[var(--on-surface-variant)]">
-          Interactive controls and JSON backup tools will plug in during Phase 5.
-        </CardContent>
-      </Card>
-    </section>
-  )
-}
+import { SettingsPage } from './components/SettingsPage'
 
 function DashboardRoutes({ data }: { data: UseDashboardDataResult }) {
   const location = useLocation()
@@ -49,7 +21,7 @@ function DashboardRoutes({ data }: { data: UseDashboardDataResult }) {
         <Routes location={location}>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<OverviewPage data={data} />} />
-          <Route path="/settings" element={<SettingsPlaceholder data={data} />} />
+          <Route path="/settings" element={<SettingsPage data={data} />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </motion.div>
