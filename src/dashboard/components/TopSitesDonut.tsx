@@ -1,5 +1,4 @@
-import { motion } from 'framer-motion'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Cell, Pie, PieChart } from 'recharts'
 import {
   Card,
@@ -15,10 +14,12 @@ import {
   type ChartConfig,
 } from '../../components/ui/chart'
 import type { DomainStats } from '../../types/tracking'
+import type { Timeframe } from './KpiCards'
 
 export interface TopSitesDonutProps {
   domains: Record<string, DomainStats>
   totalSeconds: number
+  timeframe?: Timeframe
 }
 
 interface SliceItem {
@@ -48,7 +49,24 @@ function formatDuration(totalSeconds: number): string {
   return `${safe}s`
 }
 
-export function TopSitesDonut({ domains, totalSeconds }: TopSitesDonutProps) {
+export function TopSitesDonut({
+  domains,
+  totalSeconds,
+  timeframe = '7d',
+}: TopSitesDonutProps) {
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const [settledKey, setSettledKey] = useState<string | null>(null)
+  const animKey = timeframe
+  const shouldAnimate = !prefersReducedMotion && settledKey !== animKey
+
+  useEffect(() => {
+    if (prefersReducedMotion) return
+    const timer = window.setTimeout(() => setSettledKey(animKey), 550)
+    return () => window.clearTimeout(timer)
+  }, [animKey, prefersReducedMotion])
+
   const { slices, chartConfig, effectiveTotal } = useMemo(() => {
     const sorted = Object.values(domains)
       .filter((entry) => entry.seconds > 0)
@@ -127,12 +145,7 @@ export function TopSitesDonut({ domains, totalSeconds }: TopSitesDonutProps) {
           </div>
         ) : (
           <div className="flex flex-col items-center gap-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
-              className="relative h-[184px] w-[184px] shrink-0"
-            >
+            <div className="relative h-[184px] w-[184px] shrink-0">
               <ChartContainer
                 config={chartConfig}
                 initialDimension={{ width: 184, height: 184 }}
@@ -171,6 +184,7 @@ export function TopSitesDonut({ domains, totalSeconds }: TopSitesDonutProps) {
                     }
                   />
                   <Pie
+                    key={animKey}
                     data={slices}
                     dataKey="seconds"
                     nameKey="name"
@@ -184,7 +198,10 @@ export function TopSitesDonut({ domains, totalSeconds }: TopSitesDonutProps) {
                     paddingAngle={slices.length > 1 ? 2 : 0}
                     stroke="none"
                     strokeWidth={0}
-                    isAnimationActive={false}
+                    isAnimationActive={shouldAnimate}
+                    animationBegin={0}
+                    animationDuration={450}
+                    animationEasing="ease-out"
                   >
                     {slices.map((slice) => (
                       <Cell
@@ -208,7 +225,7 @@ export function TopSitesDonut({ domains, totalSeconds }: TopSitesDonutProps) {
                   {formatDuration(effectiveTotal)}
                 </span>
               </div>
-            </motion.div>
+            </div>
 
             <ul
               className="flex w-full min-w-0 flex-col gap-2"

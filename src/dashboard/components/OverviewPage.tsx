@@ -284,6 +284,7 @@ export function OverviewPage({ data }: OverviewPageProps) {
             <TopSitesDonut
               domains={summary.domainsMap}
               totalSeconds={summary.totalSeconds}
+              timeframe={timeframe}
             />
           </div>
 

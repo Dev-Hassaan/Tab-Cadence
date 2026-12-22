@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import {
   Card,
@@ -103,6 +103,18 @@ export function DailyActivityChart({
   dailyRecords,
   timeframe,
 }: DailyActivityChartProps) {
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const [settledKey, setSettledKey] = useState<string | null>(null)
+  const shouldAnimate = !prefersReducedMotion && settledKey !== timeframe
+
+  useEffect(() => {
+    if (prefersReducedMotion) return
+    const timer = window.setTimeout(() => setSettledKey(timeframe), 550)
+    return () => window.clearTimeout(timer)
+  }, [timeframe, prefersReducedMotion])
+
   const dayCount = timeframe === '30d' ? 30 : 7
 
   const { points, periodTotalSeconds } = useMemo(
@@ -189,11 +201,15 @@ export function DailyActivityChart({
               }
             />
             <Bar
+              key={timeframe}
               dataKey="seconds"
               fill="var(--color-seconds)"
               radius={[6, 6, 0, 0]}
               maxBarSize={dayCount === 7 ? 42 : 16}
-              isAnimationActive={false}
+              isAnimationActive={shouldAnimate}
+              animationBegin={0}
+              animationDuration={420}
+              animationEasing="ease-out"
             />
           </BarChart>
         </ChartContainer>

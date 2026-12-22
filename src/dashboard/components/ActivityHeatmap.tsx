@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion'
 import { useMemo, useState } from 'react'
 import {
   Card,
@@ -38,10 +39,7 @@ const HEATMAP_BG: Record<0 | 1 | 2 | 3 | 4, string> = {
 const WEEKDAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''] as const
 
 function toLocalDateKey(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -224,26 +222,10 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
   const [range, setRange] = useState<string>('1y')
   const [activeCell, setActiveCell] = useState<HeatmapCell | null>(null)
 
-  const rangeOptions = useMemo(
-    () => buildRangeOptions(dailyRecords),
-    [dailyRecords],
-  )
-  const selectedLabel =
-    rangeOptions.find((option) => option.value === range)?.label ??
-    'Last 12 Months'
-
-  const {
-    cells,
-    weekCount,
-    monthLabels,
-    activeDays,
-    totalInRangeDays,
-    totalSeconds,
-    description,
-  } = useMemo(
-    () => buildHeatmapData(dailyRecords, range),
-    [dailyRecords, range],
-  )
+  const rangeOptions = useMemo(() => buildRangeOptions(dailyRecords), [dailyRecords])
+  const selectedLabel = rangeOptions.find((o) => o.value === range)?.label ?? 'Last 12 Months'
+  const { cells, weekCount, monthLabels, activeDays, totalInRangeDays, totalSeconds, description } =
+    useMemo(() => buildHeatmapData(dailyRecords, range), [dailyRecords, range])
 
   const isCompact = weekCount <= 30
   const gridGapClass = isCompact ? 'gap-1.5' : 'gap-[3px]'
@@ -300,7 +282,11 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
 
       <CardContent className="flex flex-col gap-3">
         <div className="w-full overflow-x-auto pb-1">
-          <div
+          <motion.div
+            key={range}
+            initial={{ opacity: 0.35 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
             className={`grid w-full grid-cols-[28px_minmax(0,1fr)] gap-x-2 gap-y-1.5 ${gridMinWidthClass}`}
           >
             <div aria-hidden="true" />
@@ -376,7 +362,7 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
                 )
               })}
             </div>
-          </div>
+          </motion.div>
         </div>
 
         <div className="flex items-center justify-end gap-1.5 text-[11px] text-[var(--on-surface-variant)]">
