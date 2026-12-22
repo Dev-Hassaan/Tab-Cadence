@@ -20,12 +20,21 @@ export interface ActiveSession {
   isPaused: boolean
 }
 
+export type ThemePreference = 'system' | 'light' | 'dark'
 export type ThemeMode = 'light' | 'dark'
+
+export interface TrackingSettings {
+  idleTimeoutSeconds: 30 | 60 | 120 | 300
+  excludedDomains: string[]
+  isTrackingPaused: boolean
+  retentionDays: 90 | 365 | null
+}
 
 export interface StorageSchema {
   dailyRecords: Record<string, DailyRecord>
   activeSession: ActiveSession
-  theme?: ThemeMode
+  theme?: ThemePreference
+  settings?: TrackingSettings
 }
 
 export interface LiveTrackingState {
@@ -37,4 +46,11 @@ export interface LiveTrackingState {
 
 export type RuntimeMessage =
   | { type: 'GET_LIVE_STATE' }
-  | { type: 'SET_THEME'; theme: ThemeMode }
+  | { type: 'SET_THEME'; theme: ThemePreference }
+  | { type: 'UPDATE_SETTINGS'; settings: Partial<TrackingSettings> }
+  | {
+      type: 'IMPORT_DATA'
+      dailyRecords: Record<string, DailyRecord>
+      settings?: Partial<TrackingSettings>
+    }
+  | { type: 'CLEAR_HISTORY' }
