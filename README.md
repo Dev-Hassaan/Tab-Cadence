@@ -1,19 +1,37 @@
 # Tab Cadence
 
-**Tab Cadence** is a private, local-first desktop **Chrome Extension (Manifest V3)** that tracks how long you spend on each active website and shows your daily breakdown in a compact **400px Material Design 3** popup.
+**Tab Cadence** is a private, local-first desktop **Chrome Extension (Manifest V3)** that tracks how long you spend on each active website. It gives you a quick **400px Material Design 3 popup** for today's stats and a **full-page Dashboard & Settings tab** for trends, charts, and local backups.
 
-Everything stays on your computer inside Chrome's local storage (`chrome.storage.local`). There are no accounts, no tracking servers, and no analytics.
+Everything stays on your computer inside Chrome's local storage (`chrome.storage.local`, a private database built into the browser). There are no accounts, no tracking servers, and no external fonts or scripts.
 
 ---
 
 ## What It Does (For Users)
 
+### Popup (Quick View)
 - **Tracks active websites automatically:** Records time spent on `http://` and `https://` tabs and strips `www.` so `www.github.com` and `github.com` count as the same site.
-- **Pauses when you step away:** Stops counting when you switch to another app, leave Chrome unfocused, stay idle for **60 seconds**, or open internal browser pages (`chrome://`, `edge://`, `about:`, and new tab pages).
+- **Pauses when you step away:** Stops counting when you switch to another app, leave Chrome unfocused, stay idle past your chosen timeout (default **60 seconds**), or open internal browser pages (`chrome://`, `chrome-extension://`, `edge://`, `about:`, and new tab pages).
 - **Splits late-night browsing by local day:** Uses your computer's local date (`YYYY-MM-DD`, not UTC) and splits sessions cleanly across midnight so yesterday and today both stay accurate.
-- **Shows today at a glance:** Includes a live-ticking daily timer, an active-site pill with the current session timer, an interactive donut chart (top 5 sites + "Other"), and a site list you can sort by **Time**, **Visits**, or **Name**.
-- **Supports Light & Dark themes:** Matches your system theme by default and lets you switch anytime with the header toggle.
-- **Focused Phase 1 scope:** The **Dashboard** button is intentionally disabled for now and planned for Phase 2+.
+- **Shows today at a glance:** Displays a live-ticking daily timer, an active-site pill with the current session timer, an interactive donut chart (top 5 sites + "Other"), and a site list you can sort by **Time**, **Visits**, or **Name**.
+- **Opens the full dashboard cleanly:** Clicking **Dashboard** in the popup focuses your already-open Dashboard tab instead of opening duplicates.
+
+### Full-Page Dashboard (`#/dashboard`)
+- **Timeframe switcher & live search:** Switch between **Today**, **7 Days**, and **30 Days**, and filter sites instantly as you type.
+- **Summary cards (KPIs):** Shows **Total Active Time** (with a comparison tag vs. the previous period), **Top Domain** (with share `%`), and a **Focus Snapshot** (total visits and average time per visit).
+- **Daily Activity Bar Chart:** Shows daily active time (7 days on **Today** / **7 Days**, 30 days on **30 Days**) with rounded Google Blue bars and hover tooltips.
+- **Top Sites Donut Chart:** Breaks down your top 5 domains plus **Other** for the selected timeframe with a centered total and side legend.
+- **12-Week Activity Heatmap:** Displays an 84-day grid (7 rows × 12 weeks) shaded in 4 tones of Google Blue based on daily browsing time, with hover and keyboard-focus date/time readouts.
+- **Sortable Domain Table:** Lets you sort by **Domain**, **Time** (with progress bar), **Visits**, or **Avg / Visit**, hide noisy subdomains (like `accounts.google.com` or `auth.github.com`), and exclude any site in one click.
+
+### Settings & Local Backups (`#/settings`)
+- **Tracking & Idle:** Turn **Pause All Tracking** on/off anytime and pick an **Idle Timeout** (`30s`, `60s`, `2m`, or `5m`). Changes take effect immediately without reloading the extension.
+- **Excluded Domains:** Paste any URL or domain name (cleaned automatically to a lowercase hostname without `www.`) to add it to your ignore list. Remove entries anytime using the chip `×` button. Excluding a domain ignores both that site and its subdomains.
+- **Appearance:** Choose **System** (follows your computer's light/dark setting), **Light**, or **Dark**.
+- **Data & Backup (100% Local):**
+  - **Auto-Prune Old Data:** Choose **Keep Forever**, **90 Days**, or **1 Year** to clean up older days automatically on local midnight rollover.
+  - **Export JSON:** Downloads a local backup file named `tab-cadence-backup-YYYY-MM-DD.json`.
+  - **Import JSON:** Validates a backup file and safely merges your saved history (and optional settings) without double-counting days you already have.
+  - **Clear All History:** Asks for confirmation in a dialog before wiping all saved daily records.
 
 ---
 
@@ -23,9 +41,9 @@ Tab Cadence asks for only the four minimal permissions declared in `manifest.jso
 
 | Permission | Why It Is Needed |
 | --- | --- |
-| `tabs` | Reads the active tab's website address (domain only) so time can be grouped by site. |
-| `idle` | Detects when you have been away for 60 seconds so idle time is not counted. |
-| `storage` | Saves your daily totals, active session, and theme choice locally in `chrome.storage.local`. |
+| `tabs` | Reads the active tab's website address (domain only) so time can be grouped by site, and focuses/opens the `dashboard.html` tab. |
+| `idle` | Detects when you have been away past your chosen idle timeout so idle time is not counted. |
+| `storage` | Saves your daily totals, active session, settings, and theme choice locally in `chrome.storage.local`. |
 | `alarms` | Wakes the background worker every 30 seconds to save progress reliably without draining resources. |
 
 ---
@@ -45,7 +63,7 @@ Tab Cadence asks for only the four minimal permissions declared in `manifest.jso
 3. Open `chrome://extensions` in Chrome.
 4. Turn on **Developer mode** in the top-right corner.
 5. Click **Load unpacked** and select the generated `dist/` folder.
-6. Click the puzzle-piece Extensions icon and pin **Tab Cadence** to open the 400px popup anytime.
+6. Click the puzzle-piece Extensions icon and pin **Tab Cadence** to open the 400px popup, then click **Dashboard** for the full-page view.
 
 > **Windows PowerShell tip:** If `npm` fails with a script execution error (`npm.ps1 cannot be loaded`), run `npm.cmd` instead (for example, `npm.cmd install` and `npm.cmd run build`).
 
@@ -56,38 +74,41 @@ Tab Cadence asks for only the four minimal permissions declared in `manifest.jso
 ### Tech Stack
 
 - **UI:** React 19, TypeScript, Tailwind CSS v4
+- **Routing & Tables:** `react-router-dom` (`HashRouter` — URL-hash routing that works cleanly inside `chrome-extension://` pages), `@tanstack/react-table` v9
+- **Charts & Components:** Recharts, `shadcn/ui` primitives (built on Base UI)
+- **Motion & Icons:** Framer Motion, `@material-symbols-svg/react` (`/rounded` icons only)
 - **Build & Tooling:** Vite 8, Oxlint
-- **Charts & Components:** Recharts (`shadcn/ui` chart wrapper)
-- **Motion & Icons:** Framer Motion, `@material-symbols-svg/react` (`/rounded` icons)
 
 ### Commands
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Starts the Vite dev server for fast UI preview in a regular browser tab. When no Chrome extension runtime is detected, it automatically loads sample data from `src/data/mockStats.ts` and shows a **Preview** badge. |
-| `npm run build` | Type-checks (`tsc -b`) and builds the extension into `dist/` (popup UI, standalone `dist/service-worker.js`, and `dist/manifest.json`). |
+| `npm run dev` | Starts the Vite dev server for fast preview of `index.html` and `dashboard.html` in a regular browser tab. Outside Chrome, sample data (90 days of history) loads automatically from `src/data/mockStats.ts` with a **Preview** badge. |
+| `npm run build` | Type-checks (`tsc -b`) and builds `dist/index.html`, `dist/dashboard.html`, standalone `dist/service-worker.js`, and `dist/manifest.json`. |
 | `npm run lint` | Runs `oxlint` across the project to catch React and TypeScript issues. |
-| `npm run preview` | Serves the built `dist/` popup locally for a quick static check. |
+| `npm run preview` | Serves the built `dist/` files locally for a quick static check. |
 
 ### MV3 Architecture
 
 ```text
-Browser events (tabs, windows, idle, alarms)
+Browser events (tabs, windows, idle, alarms) + UI messages
         │
         ▼
 src/background/service-worker.ts   ← Sole writer to chrome.storage.local
-        │
+        │  (with background-only storage.ts & backup.ts, inlined into standalone service-worker.js)
         ├── Serialized promise queue (prevents race conditions)
         ├── 30s chrome.alarms flush (no setInterval)
-        ├── 60s idle detection & local-midnight splitting
-        ├── Zero runtime imports (builds to standalone service-worker.js)
-        └── Replies to GET_LIVE_STATE and SET_THEME messages
+        ├── Configurable idle timeout, pause switch, & domain exclusions
+        ├── Local-midnight splitting & optional retention auto-pruning
+        ├── JSON import validation & idempotent merging
+        └── Replies to GET_LIVE_STATE, SET_THEME, UPDATE_SETTINGS, IMPORT_DATA, CLEAR_HISTORY
         │
         ▼ (read-only + chrome.storage.onChanged)
-src/hooks/useLiveStats.ts          ← 1s live display timer only while popup is open
+src/hooks/useLiveStats.ts          ← Popup hook (1s live timer while popup is open)
+src/hooks/useDashboardData.ts      ← Dashboard hook (1s live timer + message helpers)
         │
-        ▼
-src/popup/                         ← Fixed 400px Material Design 3 UI
+        ├── src/popup/             ← Fixed 400px popup (html.popup-page)
+        └── src/dashboard/         ← Full-tab HashRouter app (#/dashboard & #/settings)
 ```
 
 ### Folder Ownership Map
@@ -95,31 +116,52 @@ src/popup/                         ← Fixed 400px Material Design 3 UI
 | Path | Ownership & Purpose |
 | --- | --- |
 | `manifest.json` | Minimal MV3 manifest (`tabs`, `idle`, `storage`, `alarms`) |
-| `vite.config.ts` | Bundles `index.html` popup and standalone `service-worker.js`, and copies `manifest.json` to `dist/` |
-| `index.html` | Popup entry HTML (`#tab-cadence-root`) |
+| `vite.config.ts` | Builds `index.html`, `dashboard.html`, and standalone `service-worker.js`; copies `manifest.json` to `dist/` |
+| `index.html` | Popup entry HTML (`<html class="popup-page">`, `#tab-cadence-root`) |
+| `dashboard.html` | Full-page dashboard entry HTML (`#tab-cadence-dashboard-root`) with inline light/dark background CSS to prevent white flash |
 | `components.json` | `shadcn/ui` configuration pointing at `src/styles/tokens.css` |
 | `.oxlintrc.json` | Oxlint rules for React, TypeScript, and Oxc |
 | `AGENT.md` | Short working rules for AI agents and contributors |
 | `README.md` | User and developer guide, schema, ownership map, and checklist |
-| `doc/phase-1-notes.md` | Phase 1 technical notes (`doc/` holds all extra guides and phase docs) |
-| `src/types/tracking.ts` | Shared TypeScript types and runtime message contracts |
-| `src/styles/tokens.css` | Chrome-safe M3 Google Blue (`#1A73E8`) light/dark design tokens |
+| `doc/` | Technical notes, improvement plans, and Phase 1 / Phase 2 PR plans |
+| `src/types/tracking.ts` | Shared TypeScript types (`TrackingSettings`, `ThemePreference`, `StorageSchema`, `RuntimeMessage`) |
+| `src/styles/tokens.css` | M3 Google Blue (`#1A73E8`) light/dark tokens, popup-scoped `400px` width rule, and `--heatmap-0`..`--heatmap-4` shades |
 | `src/lib/utils.ts` | `cn` class-name helper used by `shadcn/ui` components |
-| `src/data/mockStats.ts` | Sample preview data used only outside the Chrome extension runtime |
-| `src/background/service-worker.ts` | Event-driven Chrome tracker and sole `chrome.storage.local` writer |
-| `src/hooks/useLiveStats.ts` | Read-only storage subscriber with a popup-only 1s live tick |
-| `src/components/ui/chart.tsx` | `shadcn/ui` Recharts wrapper used by `DomainList.tsx` |
-| `src/components/ui/button.tsx` | `shadcn/ui` base button primitive |
-| `src/components/ui/card.tsx` | `shadcn/ui` base card primitive |
-| `src/popup/main.tsx` | Imports `tokens.css` and mounts `#tab-cadence-root` |
+| `src/data/mockStats.ts` | Sample preview data (`createMockLiveState` & 90-day `createMockDashboardData`) for `npm run dev` |
+| `src/background/service-worker.ts` | Event-driven Chrome tracker, message router, and sole `chrome.storage.local` writer |
+| `src/background/storage.ts` | Background-only defaults, settings sanitization, domain exclusion matching, retention pruning, and elapsed-time flushing |
+| `src/background/backup.ts` | Background-only JSON import validation and idempotent record merging |
+| `src/hooks/useLiveStats.ts` | Read-only popup storage subscriber with 1s live tick and theme preference support |
+| `src/hooks/useDashboardData.ts` | Read-only dashboard storage subscriber with 1s live tick, system/light/dark theme resolver, and runtime message helpers |
+| `src/components/ui/alert-dialog.tsx` | Confirmation dialog primitive (used for Clear All History) |
+| `src/components/ui/button.tsx` | Base button primitive |
+| `src/components/ui/card.tsx` | Base card primitive |
+| `src/components/ui/chart.tsx` | Recharts wrapper (`ChartContainer`, tooltips) |
+| `src/components/ui/input.tsx` | Text input primitive (search & excluded domain entry) |
+| `src/components/ui/select.tsx` | Dropdown select primitive (uses Material Symbols arrows & check icons) |
+| `src/components/ui/skeleton.tsx` | Loading placeholder primitive |
+| `src/components/ui/switch.tsx` | Toggle switch primitive (pause tracking & hide noisy subdomains) |
+| `src/components/ui/table.tsx` | Data table primitive used by `DomainTable.tsx` |
+| `src/popup/main.tsx` | Mounts `#tab-cadence-root` with `tokens.css` |
 | `src/popup/Popup.tsx` | Fixed 400px M3 shell with overflow containment and reduced-motion support |
-| `src/popup/components/Header.tsx` | App title, `Preview` badge outside Chrome, Light/Dark toggle, disabled Dashboard button |
+| `src/popup/components/Header.tsx` | App title, `Preview` badge outside Chrome, Light/Dark toggle, and Dashboard tab button |
 | `src/popup/components/SummaryCard.tsx` | Large live-ticking total time (`tabular-nums`), active-site pill, and session timer |
-| `src/popup/components/DomainList.tsx` | Donut chart (top 5 sites + "Other") and sortable M3 progress bars (Time / Visits / Name) |
+| `src/popup/components/DomainList.tsx` | Popup donut chart (top 5 sites + "Other") and sortable M3 progress bars |
+| `src/dashboard/main.tsx` | Mounts `#tab-cadence-dashboard-root` with `tokens.css` |
+| `src/dashboard/DashboardApp.tsx` | `HashRouter` shell (`#/dashboard`, `#/settings`) with reduced-motion route transitions |
+| `src/dashboard/components/NavigationRail.tsx` | Left `80px` M3 Navigation Rail (`Overview`, `Settings`, and bottom Light/Dark toggle) |
+| `src/dashboard/components/OverviewPage.tsx` | Overview page layout with timeframe selector, search bar, loading skeletons, and empty states |
+| `src/dashboard/components/KpiCards.tsx` | 3 tonal M3 summary cards (Total Active Time, Top Domain, Focus Snapshot) |
+| `src/dashboard/components/DailyActivityChart.tsx` | 7-day / 30-day Recharts bar chart with rounded Google Blue bars and tooltips |
+| `src/dashboard/components/TopSitesDonut.tsx` | Top 5 + "Other" Recharts donut chart with center total and side legend |
+| `src/dashboard/components/ActivityHeatmap.tsx` | 12-week (84-day) tonal Google Blue CSS grid heatmap with hover/focus readout |
+| `src/dashboard/components/DomainTable.tsx` | Sortable, searchable `@tanstack/react-table` breakdown with Hide noisy subdomains switch and quick Exclude button |
+| `src/dashboard/components/SettingsPage.tsx` | Single-column settings layout for Tracking & Idle, Excluded Domains, and Appearance |
+| `src/dashboard/components/DataBackupCard.tsx` | Auto-Prune setting, JSON Export/Import with feedback, and Clear All History confirmation dialog |
 
 ### `chrome.storage.local` Schema
 
-Daily buckets are keyed by local-timezone `YYYY-MM-DD` strings so browsing near midnight counts under the day you actually experienced. `theme` is optional (`"light" | "dark"`) and defaults to your OS `prefers-color-scheme` until toggled.
+Daily buckets are keyed by local-timezone `YYYY-MM-DD` strings so browsing near midnight counts under the day you actually experienced. `theme` accepts `"system" | "light" | "dark"` (defaults to your computer's OS preference), and `settings` stores your tracking rules.
 
 ```json
 {
@@ -145,38 +187,61 @@ Daily buckets are keyed by local-timezone `YYYY-MM-DD` strings so browsing near 
     "lastTickTimestamp": 1797864000000,
     "isPaused": false
   },
-  "theme": "light"
+  "theme": "system",
+  "settings": {
+    "idleTimeoutSeconds": 60,
+    "excludedDomains": ["example.com"],
+    "isTrackingPaused": false,
+    "retentionDays": null
+  }
 }
 ```
 
 ### Runtime Message Contract
 
+All UI writes go through messages handled inside the service worker's serialized queue:
+
 - `{ type: "GET_LIVE_STATE" }` → `{ activeDomain, sessionStartTimestamp, lastTickTimestamp, todayStats }`
-- `{ type: "SET_THEME", theme: "light" | "dark" }` → `{ ok: boolean }`
+- `{ type: "SET_THEME", theme: "system" | "light" | "dark" }` → `{ ok: boolean, theme?: ThemePreference, error?: string }`
+- `{ type: "UPDATE_SETTINGS", settings: Partial<TrackingSettings> }` → `{ ok: boolean, settings?: TrackingSettings, error?: string }`
+- `{ type: "IMPORT_DATA", dailyRecords: Record<string, DailyRecord>, settings?: Partial<TrackingSettings> }` → `{ ok: boolean, importedDays?: number, error?: string }`
+- `{ type: "CLEAR_HISTORY" }` → `{ ok: boolean, error?: string }`
 
 ### Debugging & Reloading Tips
 
 - **After code changes:** Run `npm run build`, then click the **Reload** icon on the Tab Cadence card in `chrome://extensions`.
 - **Inspect background tracking:** On `chrome://extensions`, click **Inspect views: service worker** to view background logs, test termination recovery, or inspect `chrome.storage.local`.
-- **Inspect popup UI:** Click the pinned extension icon, right-click anywhere inside the popup, and choose **Inspect**.
+- **Inspect popup or dashboard UI:** Right-click inside the popup or the full-page Dashboard tab and choose **Inspect**.
 
 ### Verification Checklist
 
-- [ ] `npm run lint` finishes with zero errors.
-- [ ] `npm run build` succeeds with zero TypeScript, Tailwind, or bundling errors and outputs `dist/`.
-- [ ] Loading `dist/` in `chrome://extensions` shows zero manifest or service-worker errors.
-- [ ] Switching tabs, changing URLs, focusing another app, or going idle for 60s updates `chrome.storage.local` under today's local `YYYY-MM-DD` key.
-- [ ] Terminating the service worker in DevTools (**Inspect views: service worker**), switching tabs, and reopening the popup recovers active tracking state and ticks smoothly without jitter.
+#### Build & Guardrails
+- [x] `npm run lint` finishes with **0 errors**.
+- [x] `npm run build` succeeds and outputs `dist/index.html`, `dist/dashboard.html`, `dist/service-worker.js`, and `dist/manifest.json`.
+- [x] `dist/` is never committed to Git, and `dist/service-worker.js` compiles as a standalone script with zero `import`/`export` statements.
+- [x] Zero `lucide-react` imports remain (all icons use `@material-symbols-svg/react/rounded`).
+- [x] Only `src/background/` writes to `chrome.storage.local`, with zero `setInterval` in the service worker and zero `localStorage`.
+
+#### Manual Chrome Check (Load Unpacked from `dist/`)
+- [ ] Switching tabs, changing URLs, focusing another app, or going idle updates `chrome.storage.local` under today's local `YYYY-MM-DD` key.
+- [ ] Terminating the service worker in DevTools and reopening the popup recovers active tracking cleanly.
+- [ ] Clicking **Dashboard** in the `400px` popup opens `dashboard.html#/dashboard` in a full browser tab (and clicking again focuses the existing tab).
+- [ ] No white flash appears when opening `dashboard.html` in Dark Mode, and both Light/Dark themes match Google Blue tokens without `400px` clipping.
+- [ ] Switching between `#/dashboard` and `#/settings` works smoothly and survives page refresh.
+- [ ] Timeframe switcher (`Today`, `7 Days`, `30 Days`) updates KPIs, Bar Chart, Donut Chart, and Domain Table accurately.
+- [ ] 12-week Activity Heatmap shows local `YYYY-MM-DD` daily totals with working hover/focus readouts.
+- [ ] Domain Table sorting, search filtering, **Hide noisy subdomains**, and quick **Exclude** all work.
+- [ ] Visiting `chrome-extension://` pages (including the dashboard itself) is never tracked.
+- [ ] Changing **Idle Timeout**, toggling **Pause All Tracking**, or adding an **Excluded Domain** takes effect immediately without reloading the extension.
+- [ ] Exporting JSON, clearing history (via confirmation dialog), and importing the JSON backup restores all records cleanly.
 
 ---
 
-## Roadmap (Phase 2+) & More Docs
+## Roadmap & More Docs
 
-Planned for future phases:
+Planned for future milestones:
 
-- Full-page analytics dashboard (the header **Dashboard** button stays intentionally disabled in Phase 1).
-- Settings page (idle threshold, excluded domains, data export/import).
 - Google Calendar OAuth integration (`chrome.identity`).
 - Mobile layout support.
 
-See also: [AGENT.md](./AGENT.md) (project working rules) and [doc/phase-1-notes.md](./doc/phase-1-notes.md) (Phase 1 technical notes).
+See also: [AGENT.md](./AGENT.md) (project working rules), [doc/phase-1-notes.md](./doc/phase-1-notes.md) (Phase 1 technical notes), and [doc/tab_cadence_phase_2_pr_plan.md](./doc/tab_cadence_phase_2_pr_plan.md) (Phase 2 pull request plan).
