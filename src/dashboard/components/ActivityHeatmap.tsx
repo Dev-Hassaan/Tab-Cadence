@@ -1,0 +1,383 @@
+import { motion } from 'framer-motion'
+import { useMemo, useState } from 'react'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '../../components/ui/card'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/ui/select'
+import type { DailyRecord } from '../../types/tracking'
+
+export interface ActivityHeatmapProps {
+  dailyRecords: Record<string, DailyRecord>
+}
+
+interface HeatmapCell {
+  dateKey: string
+  seconds: number
+  level: 0 | 1 | 2 | 3 | 4
+  formattedDate: string
+  inRange: boolean
+}
+
+const HEATMAP_BG: Record<0 | 1 | 2 | 3 | 4, string> = {
+  0: 'var(--heatmap-0)',
+  1: 'var(--heatmap-1)',
+  2: 'var(--heatmap-2)',
+  3: 'var(--heatmap-3)',
+  4: 'var(--heatmap-4)',
+}
+
+const WEEKDAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''] as const
+
+function toLocalDateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function formatDuration(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds))
+  if (safe === 0) return 'No activity'
+  const hours = Math.floor(safe / 3600)
+  const minutes = Math.floor((safe % 3600) / 60)
+  if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
+  if (minutes > 0) return `${minutes}m`
+  return `${safe}s`
+}
+
+function getLevel(seconds: number, maxSeconds: number): 0 | 1 | 2 | 3 | 4 {
+  if (seconds <= 0 || maxSeconds <= 0) return 0
+  const ratio = seconds / maxSeconds
+  if (ratio <= 0.25) return 1
+  if (ratio <= 0.5) return 2
+  if (ratio <= 0.75) return 3
+  return 4
+}
+
+function getRangeBounds(range: string): {
+  rangeStart: Date
+  rangeEnd: Date
+  description: string
+} {
+  const today = new Date()
+  today.setHours(12, 0, 0, 0)
+
+  if (range.startsWith('year-')) {
+    const year = Number(range.slice(5))
+    if (Number.isInteger(year) && year >= 2000 && year <= 2100) {
+      return {
+        rangeStart: new Date(year, 0, 1, 12, 0, 0, 0),
+        rangeEnd: new Date(year, 11, 31, 12, 0, 0, 0),
+        description: `Daily browsing intensity across ${year}`,
+      }
+    }
+  }
+
+  if (range === '6m') {
+    const start = new Date(today)
+    start.setDate(today.getDate() - 181)
+    return {
+      rangeStart: start,
+      rangeEnd: today,
+      description: 'Daily browsing intensity over the last 6 months',
+    }
+  }
+
+  const start = new Date(today)
+  start.setDate(today.getDate() - 364)
+  return {
+    rangeStart: start,
+    rangeEnd: today,
+    description: 'Daily browsing intensity over the last 12 months',
+  }
+}
+
+function buildRangeOptions(dailyRecords: Record<string, DailyRecord>) {
+  const currentYear = new Date().getFullYear()
+  const years = new Set<number>([currentYear])
+
+  for (const dateKey of Object.keys(dailyRecords)) {
+    const match = /^(\d{4})-\d{2}-\d{2}$/.exec(dateKey)
+    if (match) {
+      const year = Number(match[1])
+      if (year >= 2000 && year <= currentYear) {
+        years.add(year)
+      }
+    }
+  }
+
+  const sortedYears = Array.from(years).sort((a, b) => b - a)
+  return [
+    { value: '1y', label: 'Last 12 Months' },
+    { value: '6m', label: 'Last 6 Months' },
+    ...sortedYears.map((year) => ({
+      value: `year-${year}`,
+      label: String(year),
+    })),
+  ]
+}
+
+function buildHeatmapData(
+  dailyRecords: Record<string, DailyRecord>,
+  range: string,
+) {
+  const { rangeStart, rangeEnd, description } = getRangeBounds(range)
+
+  // Snap grid start back to Sunday and grid end forward to Saturday.
+  const gridStart = new Date(rangeStart)
+  gridStart.setDate(rangeStart.getDate() - rangeStart.getDay())
+  const gridEnd = new Date(rangeEnd)
+  gridEnd.setDate(rangeEnd.getDate() + (6 - rangeEnd.getDay()))
+
+  const rangeStartKey = toLocalDateKey(rangeStart)
+  const rangeEndKey = toLocalDateKey(rangeEnd)
+
+  const fullFormatter = new Intl.DateTimeFormat(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+  const monthFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' })
+
+  const raw: Array<{
+    dateKey: string
+    seconds: number
+    date: Date
+    inRange: boolean
+  }> = []
+
+  let max = 0
+  let active = 0
+  let sum = 0
+  let totalInRangeDays = 0
+
+  const cursor = new Date(gridStart)
+  while (cursor <= gridEnd) {
+    const date = new Date(cursor)
+    const dateKey = toLocalDateKey(date)
+    const inRange = dateKey >= rangeStartKey && dateKey <= rangeEndKey
+    const seconds = inRange
+      ? Math.max(0, Math.floor(dailyRecords[dateKey]?.totalSeconds ?? 0))
+      : 0
+
+    if (inRange) {
+      totalInRangeDays += 1
+      if (seconds > max) max = seconds
+      if (seconds > 0) active += 1
+      sum += seconds
+    }
+
+    raw.push({ dateKey, seconds, date, inRange })
+    cursor.setDate(cursor.getDate() + 1)
+  }
+
+  const weekCount = Math.ceil(raw.length / 7)
+  const months: string[] = []
+  let previousMonth = -1
+  let lastLabelWeek = -10
+
+  for (let week = 0; week < weekCount; week += 1) {
+    const slice = raw.slice(week * 7, week * 7 + 7)
+    const anchor = slice.find((item) => item.inRange && item.date.getDate() <= 7) ??
+      (week === 0 ? slice.find((item) => item.inRange) : undefined)
+    const month = anchor ? anchor.date.getMonth() : -1
+
+    if (anchor && month !== previousMonth && week - lastLabelWeek >= 3) {
+      months.push(monthFormatter.format(anchor.date))
+      previousMonth = month
+      lastLabelWeek = week
+    } else {
+      months.push('')
+    }
+  }
+
+  const cells: HeatmapCell[] = raw.map((item) => ({
+    dateKey: item.dateKey,
+    seconds: item.seconds,
+    level: item.inRange ? getLevel(item.seconds, max) : 0,
+    formattedDate: fullFormatter.format(item.date),
+    inRange: item.inRange,
+  }))
+
+  return {
+    cells,
+    weekCount,
+    monthLabels: months,
+    activeDays: active,
+    totalInRangeDays,
+    totalSeconds: sum,
+    description,
+  }
+}
+
+export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
+  const [range, setRange] = useState<string>('1y')
+  const [activeCell, setActiveCell] = useState<HeatmapCell | null>(null)
+
+  const rangeOptions = useMemo(() => buildRangeOptions(dailyRecords), [dailyRecords])
+  const selectedLabel = rangeOptions.find((o) => o.value === range)?.label ?? 'Last 12 Months'
+  const { cells, weekCount, monthLabels, activeDays, totalInRangeDays, totalSeconds, description } =
+    useMemo(() => buildHeatmapData(dailyRecords, range), [dailyRecords, range])
+
+  const isCompact = weekCount <= 30
+  const gridGapClass = isCompact ? 'gap-1.5' : 'gap-[3px]'
+  const gridMinWidthClass = isCompact ? 'min-w-[460px]' : 'min-w-[680px]'
+  const cellRadiusClass = isCompact ? 'rounded-[4px]' : 'rounded-[3px]'
+
+  return (
+    <Card className="bg-[var(--surface-container-low)] ring-1 ring-[var(--outline-variant)]/40">
+      <CardHeader className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <CardTitle className="text-[var(--on-surface)]">
+            Activity Heatmap
+          </CardTitle>
+          <CardDescription>{description}</CardDescription>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="tabular-nums min-h-[28px] rounded-[var(--radius-full)] bg-[var(--surface-container-high)] px-3 py-1 text-xs font-medium text-[var(--on-surface)]"
+            aria-live="polite"
+          >
+            {activeCell
+              ? `${activeCell.formattedDate} · ${formatDuration(activeCell.seconds)}`
+              : activeDays === 0
+                ? `No activity in ${selectedLabel}`
+                : `${activeDays} of ${totalInRangeDays} days active · ${formatDuration(totalSeconds)}`}
+          </div>
+
+          <Select
+            value={range}
+            onValueChange={(value) => {
+              if (value) {
+                setRange(value)
+                setActiveCell(null)
+              }
+            }}
+          >
+            <SelectTrigger
+              aria-label="Select heatmap timeframe"
+              className="h-8 min-w-[144px] rounded-[var(--radius-full)] bg-[var(--surface-container)] px-3 text-xs font-medium text-[var(--on-surface)]"
+            >
+              <SelectValue>{selectedLabel}</SelectValue>
+            </SelectTrigger>
+            <SelectContent align="end">
+              {rangeOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </CardHeader>
+
+      <CardContent className="flex flex-col gap-3">
+        <div className="w-full overflow-x-auto pb-1">
+          <motion.div
+            key={range}
+            initial={{ opacity: 0.35 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+            className={`grid w-full grid-cols-[28px_minmax(0,1fr)] gap-x-2 gap-y-1.5 ${gridMinWidthClass}`}
+          >
+            <div aria-hidden="true" />
+            <div
+              className={`grid text-[11px] text-[var(--on-surface-variant)] ${gridGapClass}`}
+              style={{
+                gridTemplateColumns: `repeat(${weekCount}, minmax(0, 1fr))`,
+              }}
+              aria-hidden="true"
+            >
+              {monthLabels.map((label, idx) => (
+                <span key={idx} className="relative h-4">
+                  {label && (
+                    <span className="absolute top-0 left-0 whitespace-nowrap leading-none">
+                      {label}
+                    </span>
+                  )}
+                </span>
+              ))}
+            </div>
+
+            <div
+              className={`grid grid-rows-7 pr-0.5 text-[10px] text-[var(--on-surface-variant)] ${gridGapClass}`}
+              aria-hidden="true"
+            >
+              {WEEKDAY_LABELS.map((label, idx) => (
+                <span
+                  key={idx}
+                  className="flex items-center justify-end leading-none"
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
+
+            <div
+              className={`grid grid-flow-col grid-rows-7 ${gridGapClass}`}
+              style={{
+                gridTemplateColumns: `repeat(${weekCount}, minmax(0, 1fr))`,
+              }}
+              role="group"
+              aria-label={`Browsing activity heatmap for ${selectedLabel}`}
+              onMouseLeave={() => setActiveCell(null)}
+            >
+              {cells.map((cell) => {
+                if (!cell.inRange) {
+                  return (
+                    <span
+                      key={cell.dateKey}
+                      className="aspect-square w-full"
+                      aria-hidden="true"
+                    />
+                  )
+                }
+
+                const label = `${cell.formattedDate}: ${formatDuration(cell.seconds)}`
+                const isSelected = activeCell?.dateKey === cell.dateKey
+
+                return (
+                  <button
+                    key={cell.dateKey}
+                    type="button"
+                    title={label}
+                    aria-label={label}
+                    onMouseEnter={() => setActiveCell(cell)}
+                    onFocus={() => setActiveCell(cell)}
+                    onBlur={() => setActiveCell(null)}
+                    className={`aspect-square w-full cursor-pointer transition-transform focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)] ${cellRadiusClass} ${
+                      isSelected ? 'scale-110 ring-1 ring-[var(--on-surface)]/40' : ''
+                    }`}
+                    style={{ backgroundColor: HEATMAP_BG[cell.level] }}
+                  />
+                )
+              })}
+            </div>
+          </motion.div>
+        </div>
+
+        <div className="flex items-center justify-end gap-1.5 text-[11px] text-[var(--on-surface-variant)]">
+          <span>Less</span>
+          {([0, 1, 2, 3, 4] as const).map((level) => (
+            <span
+              key={level}
+              className="h-3 w-3 rounded-[3px]"
+              style={{ backgroundColor: HEATMAP_BG[level] }}
+              aria-hidden="true"
+            />
+          ))}
+          <span>More</span>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}

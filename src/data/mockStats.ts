@@ -1,4 +1,11 @@
-import type { LiveTrackingState } from '../types/tracking'
+import type {
+  ActiveSession,
+  DailyRecord,
+  DomainStats,
+  LiveTrackingState,
+  ThemePreference,
+  TrackingSettings,
+} from '../types/tracking'
 
 function getLocalDateKey(date = new Date()): string {
   const year = date.getFullYear()
@@ -64,5 +71,98 @@ export function createMockLiveState(): LiveTrackingState {
       totalSeconds,
       domains,
     },
+  }
+}
+
+export interface MockDashboardData {
+  dailyRecords: Record<string, DailyRecord>
+  activeSession: ActiveSession
+  settings: TrackingSettings
+  theme: ThemePreference
+}
+
+const MOCK_DOMAINS: Array<{ domain: string; weight: number; avgVisitSeconds: number }> = [
+  { domain: 'github.com', weight: 0.28, avgVisitSeconds: 260 },
+  { domain: 'developer.chrome.com', weight: 0.17, avgVisitSeconds: 220 },
+  { domain: 'docs.google.com', weight: 0.15, avgVisitSeconds: 310 },
+  { domain: 'stackoverflow.com', weight: 0.11, avgVisitSeconds: 95 },
+  { domain: 'figma.com', weight: 0.1, avgVisitSeconds: 240 },
+  { domain: 'youtube.com', weight: 0.08, avgVisitSeconds: 180 },
+  { domain: 'linear.app', weight: 0.05, avgVisitSeconds: 150 },
+  { domain: 'accounts.google.com', weight: 0.03, avgVisitSeconds: 25 },
+  { domain: 'auth.github.com', weight: 0.03, avgVisitSeconds: 20 },
+]
+
+export function createMockDashboardData(): MockDashboardData {
+  const now = Date.now()
+  const today = new Date(now)
+  today.setHours(12, 0, 0, 0)
+
+  const dailyRecords: Record<string, DailyRecord> = {}
+
+  for (let offset = 419; offset >= 0; offset -= 1) {
+    const dayDate = new Date(today)
+    dayDate.setDate(today.getDate() - offset)
+    const dateKey = getLocalDateKey(dayDate)
+
+    if (offset === 0) {
+      const liveToday = createMockLiveState().todayStats
+      dailyRecords[dateKey] = liveToday
+      continue
+    }
+
+    const dayOfWeek = dayDate.getDay()
+    const isWeekend = dayOfWeek === 0 || dayOfWeek === 6
+    const seed = ((offset * 37 + dayDate.getDate() * 13) % 100) / 100
+
+    // Leave occasional light/empty days so the heatmap looks realistic.
+    if (isWeekend && seed < 0.35) {
+      continue
+    }
+
+    const baseSeconds = isWeekend ? 1800 + Math.floor(seed * 5400) : 5400 + Math.floor(seed * 14400)
+    const domains: Record<string, DomainStats> = {}
+    let totalSeconds = 0
+
+    for (let i = 0; i < MOCK_DOMAINS.length; i += 1) {
+      const spec = MOCK_DOMAINS[i]
+      const variance = 0.65 + (((offset * 19 + i * 29) % 70) / 100)
+      if (isWeekend && i >= 6) continue
+
+      const seconds = Math.max(30, Math.floor(baseSeconds * spec.weight * variance))
+      const visits = Math.max(1, Math.round(seconds / spec.avgVisitSeconds))
+      domains[spec.domain] = {
+        domain: spec.domain,
+        seconds,
+        visits,
+        lastVisited: dayDate.getTime() - i * 1000 * 60 * 14,
+      }
+      totalSeconds += seconds
+    }
+
+    dailyRecords[dateKey] = {
+      date: dateKey,
+      totalSeconds,
+      domains,
+    }
+  }
+
+  return {
+    dailyRecords,
+    activeSession: {
+      domain: 'github.com',
+      tabId: 1,
+      windowId: 1,
+      sessionStartTimestamp: now - 1000 * 60 * 12,
+      lastTickTimestamp: now,
+      isPaused: false,
+    },
+    settings: {
+      idleTimeoutSeconds: 60,
+      excludedDomains: ['localhost'],
+      isTrackingPaused: false,
+      retentionDays: null,
+    },
+    theme: 'system',
   }
 }
