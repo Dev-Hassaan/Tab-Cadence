@@ -100,7 +100,7 @@ export function createMockDashboardData(): MockDashboardData {
 
   const dailyRecords: Record<string, DailyRecord> = {}
 
-  for (let offset = 89; offset >= 0; offset -= 1) {
+  for (let offset = 419; offset >= 0; offset -= 1) {
     const dayDate = new Date(today)
     dayDate.setDate(today.getDate() - offset)
     const dateKey = getLocalDateKey(dayDate)

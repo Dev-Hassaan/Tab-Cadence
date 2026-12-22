@@ -1,5 +1,6 @@
+import { motion } from 'framer-motion'
 import { useMemo } from 'react'
-import { Pie, PieChart } from 'recharts'
+import { Cell, Pie, PieChart } from 'recharts'
 import {
   Card,
   CardContent,
@@ -125,11 +126,17 @@ export function TopSitesDonut({ domains, totalSeconds }: TopSitesDonutProps) {
             </p>
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:gap-5">
-            <div className="relative h-[220px] w-[220px] shrink-0">
+          <div className="flex flex-col items-center gap-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="relative h-[184px] w-[184px] shrink-0"
+            >
               <ChartContainer
                 config={chartConfig}
-                className="aspect-square h-full w-full"
+                initialDimension={{ width: 184, height: 184 }}
+                className="aspect-square h-[184px] w-[184px]"
                 aria-label="Donut chart showing share of active time for top domains"
               >
                 <PieChart>
@@ -167,11 +174,26 @@ export function TopSitesDonut({ domains, totalSeconds }: TopSitesDonutProps) {
                     data={slices}
                     dataKey="seconds"
                     nameKey="name"
-                    innerRadius={62}
-                    outerRadius={92}
-                    paddingAngle={2}
+                    cx="50%"
+                    cy="50%"
+                    startAngle={90}
+                    endAngle={-270}
+                    innerRadius={56}
+                    outerRadius={84}
+                    cornerRadius={4}
+                    paddingAngle={slices.length > 1 ? 2 : 0}
+                    stroke="none"
                     strokeWidth={0}
-                  />
+                    isAnimationActive={false}
+                  >
+                    {slices.map((slice) => (
+                      <Cell
+                        key={slice.key}
+                        fill={slice.fill}
+                        stroke="none"
+                      />
+                    ))}
+                  </Pie>
                 </PieChart>
               </ChartContainer>
 
@@ -186,10 +208,10 @@ export function TopSitesDonut({ domains, totalSeconds }: TopSitesDonutProps) {
                   {formatDuration(effectiveTotal)}
                 </span>
               </div>
-            </div>
+            </motion.div>
 
             <ul
-              className="flex w-full min-w-0 flex-1 flex-col gap-2.5"
+              className="flex w-full min-w-0 flex-col gap-2"
               aria-label="Top sites legend"
             >
               {slices.map((slice) => (
@@ -210,9 +232,14 @@ export function TopSitesDonut({ domains, totalSeconds }: TopSitesDonutProps) {
                       {slice.name}
                     </span>
                   </div>
-                  <span className="tabular-nums shrink-0 text-[var(--on-surface-variant)]">
-                    {slice.percent}%
-                  </span>
+                  <div className="tabular-nums flex shrink-0 items-center gap-2">
+                    <span className="text-[var(--on-surface-variant)]">
+                      {formatDuration(slice.seconds)}
+                    </span>
+                    <span className="min-w-[30px] text-right font-medium text-[var(--on-surface)]">
+                      {slice.percent}%
+                    </span>
+                  </div>
                 </li>
               ))}
             </ul>

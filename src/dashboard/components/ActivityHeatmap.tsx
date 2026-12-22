@@ -6,6 +6,13 @@ import {
   CardHeader,
   CardTitle,
 } from '../../components/ui/card'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/ui/select'
 import type { DailyRecord } from '../../types/tracking'
 
 export interface ActivityHeatmapProps {
@@ -17,6 +24,7 @@ interface HeatmapCell {
   seconds: number
   level: 0 | 1 | 2 | 3 | 4
   formattedDate: string
+  inRange: boolean
 }
 
 const HEATMAP_BG: Record<0 | 1 | 2 | 3 | 4, string> = {
@@ -27,9 +35,7 @@ const HEATMAP_BG: Record<0 | 1 | 2 | 3 | 4, string> = {
   4: 'var(--heatmap-4)',
 }
 
-const TOTAL_DAYS = 84
-const WEEK_COUNT = 12
-const ROWS_PER_WEEK = 7
+const WEEKDAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''] as const
 
 function toLocalDateKey(date: Date): string {
   const year = date.getFullYear()
@@ -57,9 +63,83 @@ function getLevel(seconds: number, maxSeconds: number): 0 | 1 | 2 | 3 | 4 {
   return 4
 }
 
-function buildHeatmapData(dailyRecords: Record<string, DailyRecord>) {
+function getRangeBounds(range: string): {
+  rangeStart: Date
+  rangeEnd: Date
+  description: string
+} {
   const today = new Date()
   today.setHours(12, 0, 0, 0)
+
+  if (range.startsWith('year-')) {
+    const year = Number(range.slice(5))
+    if (Number.isInteger(year) && year >= 2000 && year <= 2100) {
+      return {
+        rangeStart: new Date(year, 0, 1, 12, 0, 0, 0),
+        rangeEnd: new Date(year, 11, 31, 12, 0, 0, 0),
+        description: `Daily browsing intensity across ${year}`,
+      }
+    }
+  }
+
+  if (range === '6m') {
+    const start = new Date(today)
+    start.setDate(today.getDate() - 181)
+    return {
+      rangeStart: start,
+      rangeEnd: today,
+      description: 'Daily browsing intensity over the last 6 months',
+    }
+  }
+
+  const start = new Date(today)
+  start.setDate(today.getDate() - 364)
+  return {
+    rangeStart: start,
+    rangeEnd: today,
+    description: 'Daily browsing intensity over the last 12 months',
+  }
+}
+
+function buildRangeOptions(dailyRecords: Record<string, DailyRecord>) {
+  const currentYear = new Date().getFullYear()
+  const years = new Set<number>([currentYear])
+
+  for (const dateKey of Object.keys(dailyRecords)) {
+    const match = /^(\d{4})-\d{2}-\d{2}$/.exec(dateKey)
+    if (match) {
+      const year = Number(match[1])
+      if (year >= 2000 && year <= currentYear) {
+        years.add(year)
+      }
+    }
+  }
+
+  const sortedYears = Array.from(years).sort((a, b) => b - a)
+  return [
+    { value: '1y', label: 'Last 12 Months' },
+    { value: '6m', label: 'Last 6 Months' },
+    ...sortedYears.map((year) => ({
+      value: `year-${year}`,
+      label: String(year),
+    })),
+  ]
+}
+
+function buildHeatmapData(
+  dailyRecords: Record<string, DailyRecord>,
+  range: string,
+) {
+  const { rangeStart, rangeEnd, description } = getRangeBounds(range)
+
+  // Snap grid start back to Sunday and grid end forward to Saturday.
+  const gridStart = new Date(rangeStart)
+  gridStart.setDate(rangeStart.getDate() - rangeStart.getDay())
+  const gridEnd = new Date(rangeEnd)
+  gridEnd.setDate(rangeEnd.getDate() + (6 - rangeEnd.getDay()))
+
+  const rangeStartKey = toLocalDateKey(rangeStart)
+  const rangeEndKey = toLocalDateKey(rangeEnd)
 
   const fullFormatter = new Intl.DateTimeFormat(undefined, {
     weekday: 'short',
@@ -68,111 +148,173 @@ function buildHeatmapData(dailyRecords: Record<string, DailyRecord>) {
     year: 'numeric',
   })
   const monthFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' })
-  const weekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
 
   const raw: Array<{
     dateKey: string
     seconds: number
     date: Date
+    inRange: boolean
   }> = []
 
   let max = 0
   let active = 0
   let sum = 0
+  let totalInRangeDays = 0
 
-  for (let index = 0; index < TOTAL_DAYS; index += 1) {
-    const offset = TOTAL_DAYS - 1 - index
-    const date = new Date(today)
-    date.setDate(today.getDate() - offset)
+  const cursor = new Date(gridStart)
+  while (cursor <= gridEnd) {
+    const date = new Date(cursor)
     const dateKey = toLocalDateKey(date)
-    const seconds = Math.max(0, Math.floor(dailyRecords[dateKey]?.totalSeconds ?? 0))
-    if (seconds > max) max = seconds
-    if (seconds > 0) active += 1
-    sum += seconds
-    raw.push({
-      dateKey,
-      seconds,
-      date,
-    })
+    const inRange = dateKey >= rangeStartKey && dateKey <= rangeEndKey
+    const seconds = inRange
+      ? Math.max(0, Math.floor(dailyRecords[dateKey]?.totalSeconds ?? 0))
+      : 0
+
+    if (inRange) {
+      totalInRangeDays += 1
+      if (seconds > max) max = seconds
+      if (seconds > 0) active += 1
+      sum += seconds
+    }
+
+    raw.push({ dateKey, seconds, date, inRange })
+    cursor.setDate(cursor.getDate() + 1)
   }
 
+  const weekCount = Math.ceil(raw.length / 7)
   const months: string[] = []
   let previousMonth = -1
-  for (let week = 0; week < WEEK_COUNT; week += 1) {
-    const weekStart = raw[week * ROWS_PER_WEEK]
-    const month = weekStart ? weekStart.date.getMonth() : -1
-    if (weekStart && (week === 0 || month !== previousMonth)) {
-      months.push(monthFormatter.format(weekStart.date))
+  let lastLabelWeek = -10
+
+  for (let week = 0; week < weekCount; week += 1) {
+    const slice = raw.slice(week * 7, week * 7 + 7)
+    const anchor = slice.find((item) => item.inRange && item.date.getDate() <= 7) ??
+      (week === 0 ? slice.find((item) => item.inRange) : undefined)
+    const month = anchor ? anchor.date.getMonth() : -1
+
+    if (anchor && month !== previousMonth && week - lastLabelWeek >= 3) {
+      months.push(monthFormatter.format(anchor.date))
       previousMonth = month
+      lastLabelWeek = week
     } else {
       months.push('')
     }
   }
 
-  const weekdays = raw
-    .slice(0, ROWS_PER_WEEK)
-    .map((item) => weekdayFormatter.format(item.date))
-
-  const builtCells: HeatmapCell[] = raw.map((item) => ({
+  const cells: HeatmapCell[] = raw.map((item) => ({
     dateKey: item.dateKey,
     seconds: item.seconds,
-    level: getLevel(item.seconds, max),
+    level: item.inRange ? getLevel(item.seconds, max) : 0,
     formattedDate: fullFormatter.format(item.date),
+    inRange: item.inRange,
   }))
 
   return {
-    cells: builtCells,
+    cells,
+    weekCount,
     monthLabels: months,
-    rowLabels: weekdays,
     activeDays: active,
+    totalInRangeDays,
     totalSeconds: sum,
+    description,
   }
 }
 
 export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
+  const [range, setRange] = useState<string>('1y')
   const [activeCell, setActiveCell] = useState<HeatmapCell | null>(null)
 
-  const { cells, monthLabels, rowLabels, activeDays, totalSeconds } = useMemo(
-    () => buildHeatmapData(dailyRecords),
+  const rangeOptions = useMemo(
+    () => buildRangeOptions(dailyRecords),
     [dailyRecords],
   )
+  const selectedLabel =
+    rangeOptions.find((option) => option.value === range)?.label ??
+    'Last 12 Months'
+
+  const {
+    cells,
+    weekCount,
+    monthLabels,
+    activeDays,
+    totalInRangeDays,
+    totalSeconds,
+    description,
+  } = useMemo(
+    () => buildHeatmapData(dailyRecords, range),
+    [dailyRecords, range],
+  )
+
+  const isCompact = weekCount <= 30
+  const gridGapClass = isCompact ? 'gap-1.5' : 'gap-[3px]'
+  const gridMinWidthClass = isCompact ? 'min-w-[460px]' : 'min-w-[680px]'
+  const cellRadiusClass = isCompact ? 'rounded-[4px]' : 'rounded-[3px]'
 
   return (
     <Card className="bg-[var(--surface-container-low)] ring-1 ring-[var(--outline-variant)]/40">
       <CardHeader className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <CardTitle className="text-[var(--on-surface)]">
-            12-Week Activity
+            Activity Heatmap
           </CardTitle>
-          <CardDescription>
-            Daily browsing intensity over the past 84 days
-          </CardDescription>
+          <CardDescription>{description}</CardDescription>
         </div>
 
-        <div
-          className="tabular-nums min-h-[28px] rounded-[var(--radius-full)] bg-[var(--surface-container-high)] px-3 py-1 text-xs font-medium text-[var(--on-surface)]"
-          aria-live="polite"
-        >
-          {activeCell
-            ? `${activeCell.formattedDate} · ${formatDuration(activeCell.seconds)}`
-            : activeDays === 0
-              ? `No activity in the last ${TOTAL_DAYS} days`
-              : `${activeDays} of ${TOTAL_DAYS} days active · ${formatDuration(totalSeconds)}`}
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="tabular-nums min-h-[28px] rounded-[var(--radius-full)] bg-[var(--surface-container-high)] px-3 py-1 text-xs font-medium text-[var(--on-surface)]"
+            aria-live="polite"
+          >
+            {activeCell
+              ? `${activeCell.formattedDate} · ${formatDuration(activeCell.seconds)}`
+              : activeDays === 0
+                ? `No activity in ${selectedLabel}`
+                : `${activeDays} of ${totalInRangeDays} days active · ${formatDuration(totalSeconds)}`}
+          </div>
+
+          <Select
+            value={range}
+            onValueChange={(value) => {
+              if (value) {
+                setRange(value)
+                setActiveCell(null)
+              }
+            }}
+          >
+            <SelectTrigger
+              aria-label="Select heatmap timeframe"
+              className="h-8 min-w-[144px] rounded-[var(--radius-full)] bg-[var(--surface-container)] px-3 text-xs font-medium text-[var(--on-surface)]"
+            >
+              <SelectValue>{selectedLabel}</SelectValue>
+            </SelectTrigger>
+            <SelectContent align="end">
+              {rangeOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-3">
-        <div className="overflow-x-auto pb-1">
-          <div className="inline-grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-1.5">
+        <div className="w-full overflow-x-auto pb-1">
+          <div
+            className={`grid w-full grid-cols-[28px_minmax(0,1fr)] gap-x-2 gap-y-1.5 ${gridMinWidthClass}`}
+          >
             <div aria-hidden="true" />
             <div
-              className="grid grid-cols-12 gap-1.5 text-[11px] text-[var(--on-surface-variant)]"
+              className={`grid text-[11px] text-[var(--on-surface-variant)] ${gridGapClass}`}
+              style={{
+                gridTemplateColumns: `repeat(${weekCount}, minmax(0, 1fr))`,
+              }}
               aria-hidden="true"
             >
               {monthLabels.map((label, idx) => (
-                <span key={idx} className="relative h-4 w-4 sm:w-5">
+                <span key={idx} className="relative h-4">
                   {label && (
-                    <span className="absolute top-0 left-0 whitespace-nowrap">
+                    <span className="absolute top-0 left-0 whitespace-nowrap leading-none">
                       {label}
                     </span>
                   )}
@@ -181,26 +323,39 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
             </div>
 
             <div
-              className="grid grid-rows-7 gap-1.5 pr-1 text-[11px] text-[var(--on-surface-variant)]"
+              className={`grid grid-rows-7 pr-0.5 text-[10px] text-[var(--on-surface-variant)] ${gridGapClass}`}
               aria-hidden="true"
             >
-              {rowLabels.map((label, idx) => (
+              {WEEKDAY_LABELS.map((label, idx) => (
                 <span
                   key={idx}
-                  className="flex h-4 items-center justify-end leading-none sm:h-5"
+                  className="flex items-center justify-end leading-none"
                 >
-                  {idx % 2 === 1 ? label : ''}
+                  {label}
                 </span>
               ))}
             </div>
 
             <div
-              className="grid grid-flow-col grid-cols-12 grid-rows-7 gap-1.5"
+              className={`grid grid-flow-col grid-rows-7 ${gridGapClass}`}
+              style={{
+                gridTemplateColumns: `repeat(${weekCount}, minmax(0, 1fr))`,
+              }}
               role="group"
-              aria-label="12-week browsing activity heatmap"
+              aria-label={`Browsing activity heatmap for ${selectedLabel}`}
               onMouseLeave={() => setActiveCell(null)}
             >
               {cells.map((cell) => {
+                if (!cell.inRange) {
+                  return (
+                    <span
+                      key={cell.dateKey}
+                      className="aspect-square w-full"
+                      aria-hidden="true"
+                    />
+                  )
+                }
+
                 const label = `${cell.formattedDate}: ${formatDuration(cell.seconds)}`
                 const isSelected = activeCell?.dateKey === cell.dateKey
 
@@ -213,8 +368,8 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
                     onMouseEnter={() => setActiveCell(cell)}
                     onFocus={() => setActiveCell(cell)}
                     onBlur={() => setActiveCell(null)}
-                    className={`h-4 w-4 rounded-[4px] transition-transform focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)] sm:h-5 sm:w-5 ${
-                      isSelected ? 'scale-110 ring-1 ring-[var(--on-surface)]/30' : ''
+                    className={`aspect-square w-full cursor-pointer transition-transform focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)] ${cellRadiusClass} ${
+                      isSelected ? 'scale-110 ring-1 ring-[var(--on-surface)]/40' : ''
                     }`}
                     style={{ backgroundColor: HEATMAP_BG[cell.level] }}
                   />

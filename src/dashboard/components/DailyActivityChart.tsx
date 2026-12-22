@@ -126,6 +126,7 @@ export function DailyActivityChart({
       <CardContent>
         <ChartContainer
           config={CHART_CONFIG}
+          initialDimension={{ width: 640, height: 260 }}
           className="aspect-auto h-[260px] w-full"
           aria-label={`Bar chart showing daily active browsing time over the last ${dayCount} days`}
         >
@@ -192,6 +193,7 @@ export function DailyActivityChart({
               fill="var(--color-seconds)"
               radius={[6, 6, 0, 0]}
               maxBarSize={dayCount === 7 ? 42 : 16}
+              isAnimationActive={false}
             />
           </BarChart>
         </ChartContainer>
