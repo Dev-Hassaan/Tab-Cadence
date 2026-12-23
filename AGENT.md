@@ -37,3 +37,9 @@ Before building something new or complex, search the web and npm for a well-main
 Reuse already-installed packages first, and avoid adding heavy or redundant packages for trivial tasks.
 Whenever you install a package, report: {Package Name} | {Package Version} | {Package Manager} | {Package Author} | {Package Review (Stars)}.
 If live stars or author info cannot be verified, write "unverified" instead of guessing.
+
+## 8. MCP Tools
+Use `context7` before writing code for third-party libraries or newly installed packages to verify current APIs.
+Use `chrome-devtools` after `npm run build` to verify UI layout, light/dark tokens, and zero console errors.
+Use `coderabbit` to review completed feature slices or PRs before finalizing changes.
+Use `swarm` only for large, independent parallel tasks (or full-page UX checks)—skip it for small single-file edits.
