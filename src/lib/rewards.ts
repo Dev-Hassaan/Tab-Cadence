@@ -1,4 +1,5 @@
-import type { BadgeLog, DailyRecord, TrackingSettings } from '../types/tracking'
+import type { BadgeLog, DailyRecord, SessionLog, TrackingSettings } from '../types/tracking'
+import { dayStats } from './activity'
 import { getLocalDateKey, parseDateKey } from './format'
 
 type Records = Record<string, DailyRecord>
@@ -152,6 +153,51 @@ export function computeBadges(records: Records, budget: Budget, todayKey: string
       goal: 7,
       progress: bestWeek,
       earnedOn: goodWeek?.at(-1)?.date,
+    },
+  ]
+}
+
+const FOCUS_GOAL_MINUTES = 30
+/** A day counts for the breaks badge from this much active time. */
+const BUSY_SECONDS = 2 * 3600
+const MAX_RUN_SECONDS = 3600
+
+/** Badges that need the session log. */
+export function computeLogBadges(log: SessionLog, todayKey: string): Badge[] {
+  const days = Object.keys(log)
+    .sort()
+    .map((dateKey) => ({ dateKey, stats: dayStats(log[dateKey]) }))
+  const minutes = (seconds: number) => Math.floor(seconds / 60)
+  const focused = days.find(
+    ({ stats }) => minutes(stats.longestStretchSeconds) >= FOCUS_GOAL_MINUTES,
+  )
+  // Today is left out: a long run could still follow.
+  const rested = days.find(
+    ({ dateKey, stats }) =>
+      dateKey < todayKey &&
+      stats.activeSeconds >= BUSY_SECONDS &&
+      stats.longestRunSeconds <= MAX_RUN_SECONDS,
+  )
+
+  return [
+    {
+      id: 'deep-focus',
+      name: 'Deep focus',
+      description: `Stay on one site for ${FOCUS_GOAL_MINUTES} minutes without switching.`,
+      goal: FOCUS_GOAL_MINUTES,
+      progress: Math.min(
+        FOCUS_GOAL_MINUTES,
+        Math.max(0, ...days.map(({ stats }) => minutes(stats.longestStretchSeconds))),
+      ),
+      earnedOn: focused?.dateKey,
+    },
+    {
+      id: 'regular-breaks',
+      name: 'Regular breaks',
+      description: 'On a day with 2 hours or more, take a 5 minute break at least every hour.',
+      goal: 1,
+      progress: rested ? 1 : 0,
+      earnedOn: rested?.dateKey,
     },
   ]
 }

@@ -1,3 +1,4 @@
+import { History } from '@material-symbols-svg/react/rounded/icons/history'
 import { BarChart } from '@material-symbols-svg/react/rounded/icons/bar-chart'
 import { DarkMode } from '@material-symbols-svg/react/rounded/icons/dark-mode'
 import { LightMode } from '@material-symbols-svg/react/rounded/icons/light-mode'
@@ -14,6 +15,7 @@ interface NavigationRailProps {
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Overview', Icon: BarChart },
+  { to: '/activity', label: 'Activity', Icon: History },
   { to: '/settings', label: 'Settings', Icon: Settings },
 ] as const
 

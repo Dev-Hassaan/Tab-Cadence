@@ -14,6 +14,7 @@ import {
 } from './storage'
 import { getLocalDateKey } from './time'
 import { mergeBadges } from './goals'
+import { deleteSession } from './deleteSession'
 import { mergeSessions, validateImportSessions } from './backupSessions'
 import { applyRetention, enqueue, startFresh, syncTracking, watchPopup } from './tracker'
 
@@ -171,6 +172,13 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
 
   if (message.type === 'SAVE_BADGES') {
     enqueue(async () => ({ ok: true, badges: await mergeBadges(message.badges) }))
+      .then((result) => sendResponse(result))
+      .catch(() => sendResponse({ ok: false }))
+    return true
+  }
+
+  if (message.type === 'DELETE_SESSION') {
+    enqueue(async () => ({ ok: await deleteSession(message.dateKey, message.entry) }))
       .then((result) => sendResponse(result))
       .catch(() => sendResponse({ ok: false }))
     return true

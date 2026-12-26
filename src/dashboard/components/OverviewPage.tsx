@@ -7,6 +7,8 @@ import { Rise } from '../../components/motion/Rise'
 import { useStorageStatus } from '../../hooks/useStorageStatus'
 import { buildPeriod, type CustomRange, type Timeframe } from '../../lib/period'
 import { useRewards } from '../../hooks/useRewards'
+import { useSessionLog } from '../../hooks/useSessionLog'
+import { secondsByTimeOfDay } from '../../lib/activity'
 import { overLimitSites } from '../../lib/rewards'
 import { summarize } from '../../lib/summary'
 import { ActivityHeatmap } from './ActivityHeatmap'
@@ -69,7 +71,10 @@ export function OverviewPage({ data }: OverviewPageProps) {
   const selectDay = useCallback((dateKey: string) => setDetail({ type: 'day', dateKey }), [])
   const selectSite = useCallback((domain: string) => setDetail({ type: 'site', domain }), [])
 
-  const rewards = useRewards(data)
+  const { log } = useSessionLog(data.isPreviewMode, data.dailyRecords)
+  const rewards = useRewards(data, log)
+  // Compare today with yesterday up to the same time, when the log allows it.
+  const yesterday = timeframe === 'today' ? log[previousKeys[0]] : undefined
   const { rewardsEnabled, dailyBudgetMinutes } = data.settings
   const todayRecord = data.dailyRecords[rewards.todayKey]
   const goal =
@@ -150,11 +155,15 @@ export function OverviewPage({ data }: OverviewPageProps) {
         <>
           <KpiCards
             totalSeconds={summary.totalSeconds}
-            previousTotalSeconds={previous.totalSeconds}
+            previousTotalSeconds={
+              yesterday
+                ? secondsByTimeOfDay(yesterday, previousKeys[0], data.now)
+                : previous.totalSeconds
+            }
             listeningSeconds={summary.listeningSeconds}
             topDomain={top ? { domain: top.domain, seconds: top.seconds } : null}
             totalVisits={summary.totalVisits}
-            period={period}
+            period={yesterday ? { ...period, compareLabel: 'vs yesterday by now' } : period}
             goal={goal}
           />
 

@@ -37,6 +37,16 @@ Everything stays on your computer inside Chrome's local storage (`chrome.storage
 - **Badges and records:** First week, 7 and 30-day streaks, Quiet weekend, Under budget all week, plus your lowest day, best week and longest streak. A new badge gets one short celebration (skipped with Reduce Motion). Badges are worked out from your existing history.
 - **Off switch:** Turn **Rewards** off to hide all of it.
 
+### Activity Page
+- **One day at a time:** Timeline, active time by hour, and a searchable session log with start, end and why each session ended.
+- **Focus numbers:** Longest focus stretch (one site, pauses up to 1 minute), average session, breaks (pauses of 5 minutes or more), site switches per active hour, and a comparison with the day before up to the same time.
+- **Weekday and hour:** When you usually browse, across the whole log.
+- **Fix mistakes:** Delete a wrong session to take its time off that day. Sessions still running cannot be deleted.
+- **CSV export:** Every logged session.
+- **Two more badges:** Deep focus and Regular breaks.
+
+Only time tracked since the session log was added appears here.
+
 ### Settings & Local Backups (`#/settings`)
 - **Tracking & Idle:** Turn **Pause All Tracking**, **Count Watching**, and **Track Listening** on/off anytime and pick an **Idle Timeout** (`30s`, `60s`, `2m`, or `5m`). Changes take effect immediately without reloading the extension.
 - **Excluded Domains:** Paste any URL or domain name (cleaned automatically to a lowercase hostname without `www.`) to add it to your ignore list. Remove entries anytime using the chip `×` button. Excluding a domain ignores both that site and its subdomains.
@@ -142,6 +152,10 @@ src/hooks/useDashboardData.ts      ← Dashboard hook (1s live timer + message h
 | `doc/` | Technical notes, improvement plans, and Phase 1 / Phase 2 PR plans |
 | `src/types/tracking.ts` | Shared TypeScript types (`TrackingSettings`, `ThemePreference`, `StorageSchema`, `RuntimeMessage`) |
 | `src/styles/tokens.css` | M3 Google Blue (`#1A73E8`) light/dark tokens, popup-scoped `400px` width rule, and `--heatmap-0`..`--heatmap-4` shades |
+| `src/lib/activity.ts` | Focus, break, hourly and CSV numbers from the log |
+| `src/hooks/useSessionLog.ts` | Session log with running sessions, and deleting |
+| `src/data/mockSessions.ts` | Sample log for `npm run dev` |
+| `src/dashboard/components/activity/` | Activity page |
 | `src/lib/sessionLog.ts` | Read-only loader for the session log |
 | `src/hooks/useStorageStatus.ts` | Space used and last save error |
 | `src/dashboard/components/StorageUsage.tsx` | Storage bar and save warnings in Settings |
@@ -158,6 +172,7 @@ src/hooks/useDashboardData.ts      ← Dashboard hook (1s live timer + message h
 | `src/background/backup.ts` | Background-only JSON import validation and idempotent record merging |
 | `src/hooks/useLiveStats.ts` | Read-only popup storage subscriber with 1s live tick and theme preference support |
 | `src/hooks/useDashboardData.ts` | Read-only dashboard storage subscriber with 1s live tick, system/light/dark theme resolver, and runtime message helpers |
+| `src/background/deleteSession.ts` | Removes one log entry and its time |
 | `src/background/goals.ts` | Stores unlocked badges, keeping the first date |
 | `src/lib/rewards.ts` | Streaks, badges and records from daily totals |
 | `src/hooks/useRewards.ts` | Records newly unlocked badges once |
@@ -261,6 +276,7 @@ All UI writes go through messages handled inside the service worker's serialized
 - `{ type: "UPDATE_SETTINGS", settings: Partial<TrackingSettings> }` → `{ ok: boolean, settings?: TrackingSettings, error?: string }`
 - `{ type: "IMPORT_DATA", dailyRecords: Record<string, DailyRecord>, settings?: Partial<TrackingSettings> }` → `{ ok: boolean, importedDays?: number, error?: string }`
 - `{ type: "SAVE_BADGES", badges }` → `{ ok: boolean, badges? }`
+- `{ type: "DELETE_SESSION", dateKey, entry }` → `{ ok: boolean }`
 - `{ type: "CLEAR_HISTORY" }` → `{ ok: boolean, error?: string }`
 
 ### Debugging & Reloading Tips

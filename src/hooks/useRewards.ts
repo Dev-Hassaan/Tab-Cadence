@@ -1,20 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getLocalDateKey } from '../lib/format'
-import { computeBadges, computeRecords, computeStreak, dayStatus, newlyEarned } from '../lib/rewards'
+import { computeBadges, computeLogBadges, computeRecords, computeStreak, dayStatus, newlyEarned } from '../lib/rewards'
 import type { UseDashboardDataResult } from './useDashboardData'
+import type { SessionLog } from '../types/tracking'
 
 /** Streaks, badges and records, plus the badges that unlocked just now. */
-export function useRewards(data: UseDashboardDataResult) {
+export function useRewards(data: UseDashboardDataResult, log: SessionLog) {
   const { rawDailyRecords, settings, badges: unlocked, saveBadges, isLoading } = data
   const todayKey = getLocalDateKey()
 
   const rewards = useMemo(
     () => ({
       streak: computeStreak(rawDailyRecords, settings, todayKey),
-      badges: computeBadges(rawDailyRecords, settings, todayKey),
+      badges: [
+        ...computeBadges(rawDailyRecords, settings, todayKey),
+        ...computeLogBadges(log, todayKey),
+      ],
       records: computeRecords(rawDailyRecords, todayKey),
     }),
-    [rawDailyRecords, settings, todayKey],
+    [rawDailyRecords, settings, log, todayKey],
   )
 
   const [justUnlocked, setJustUnlocked] = useState<string[]>([])

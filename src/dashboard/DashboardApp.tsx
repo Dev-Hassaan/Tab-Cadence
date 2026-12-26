@@ -1,6 +1,7 @@
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useDashboardData, type UseDashboardDataResult } from '../hooks/useDashboardData'
+import { ActivityPage } from './components/activity/ActivityPage'
 import { NavigationRail } from './components/NavigationRail'
 import { OverviewPage } from './components/OverviewPage'
 import { SettingsPage } from './components/SettingsPage'
@@ -21,6 +22,7 @@ function DashboardRoutes({ data }: { data: UseDashboardDataResult }) {
         <Routes location={location}>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<OverviewPage data={data} />} />
+          <Route path="/activity" element={<ActivityPage data={data} />} />
           <Route path="/settings" element={<SettingsPage data={data} />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

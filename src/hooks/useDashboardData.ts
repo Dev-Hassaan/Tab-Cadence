@@ -93,6 +93,8 @@ export interface UseDashboardDataResult {
   resolvedTheme: ThemeMode
   isLoading: boolean
   isPreviewMode: boolean
+  /** Ticks every second. */
+  now: number
   updateSettings: (partial: Partial<TrackingSettings>) => Promise<UpdateSettingsResult>
   importData: (
     dailyRecords: Record<string, DailyRecord>,
@@ -355,6 +357,7 @@ export function useDashboardData(): UseDashboardDataResult {
     resolvedTheme,
     isLoading,
     isPreviewMode,
+    now,
     updateSettings,
     importData,
     clearHistory,

@@ -114,4 +114,5 @@ export type RuntimeMessage =
       badges?: BadgeLog
     }
   | { type: 'SAVE_BADGES'; badges: BadgeLog }
+  | { type: 'DELETE_SESSION'; dateKey: string; entry: Pick<SessionEntry, 'domain' | 'start' | 'type'> }
   | { type: 'CLEAR_HISTORY' }
