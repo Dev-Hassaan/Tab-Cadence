@@ -1,4 +1,5 @@
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
+import type { ReactNode } from 'react'
 import { Block } from '@material-symbols-svg/react/rounded/icons/block'
 import { Button } from '@/components/ui/button'
 import { TableCell, TableRow } from '@/components/ui/table'
@@ -30,7 +31,23 @@ export function ExcludeButton({ domain, onExclude }: { domain: string; onExclude
   )
 }
 
-const FadingRow = motion.create(TableRow)
+const MotionRow = motion.create(TableRow)
+
+/** A table row cannot animate its height, so each cell slides its own contents. */
+function SlidingCell({ className, inner, children }: { className?: string; inner: string; children: ReactNode }) {
+  const reduce = useReducedMotion()
+  return (
+    <TableCell className={`p-0 ${className ?? ''}`}>
+      <motion.div
+        variants={{ closed: { height: 0, opacity: 0 }, open: { height: 'auto', opacity: 1 } }}
+        transition={{ duration: reduce ? 0 : 0.25, ease: 'easeInOut' }}
+        className="overflow-hidden"
+      >
+        <div className={inner}>{children}</div>
+      </motion.div>
+    </TableCell>
+  )
+}
 
 export function SubdomainRow({
   stats,
@@ -46,13 +63,13 @@ export function SubdomainRow({
   onExclude: (domain: string) => void
 }) {
   return (
-    <FadingRow
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.18 }}
-      className="border-[var(--outline-variant)]/40 text-xs hover:bg-[var(--surface-container)]">
-      <TableCell className="py-2 pr-2 pl-10 md:pl-14">
+    <MotionRow
+      initial="closed"
+      animate="open"
+      exit="closed"
+      className="border-[var(--outline-variant)]/40 text-xs hover:bg-[var(--surface-container)]"
+    >
+      <SlidingCell inner="py-2 pr-2 pl-10 md:pl-14">
         <button
           type="button"
           onClick={() => onSelect(stats.domain)}
@@ -60,8 +77,8 @@ export function SubdomainRow({
         >
           {stats.domain}
         </button>
-      </TableCell>
-      <TableCell className="tabular-nums px-2 py-2 md:px-4">
+      </SlidingCell>
+      <SlidingCell className="tabular-nums" inner="px-2 py-2 md:px-4">
         <div className="flex items-center justify-between gap-3">
           <span className="text-[var(--on-surface)]">{formatDuration(stats.seconds)}</span>
           <span className="flex items-center gap-2 text-[var(--on-surface-variant)]">
@@ -69,14 +86,19 @@ export function SubdomainRow({
             {Math.round((stats.seconds / total) * 100)}%
           </span>
         </div>
-      </TableCell>
-      <TableCell className="tabular-nums px-2 py-2 text-right md:px-4">{stats.visits}</TableCell>
-      <TableCell className="tabular-nums hidden px-4 py-2 text-right text-[var(--on-surface-variant)] md:table-cell">
+      </SlidingCell>
+      <SlidingCell className="tabular-nums text-right" inner="px-2 py-2 md:px-4">
+        {stats.visits}
+      </SlidingCell>
+      <SlidingCell
+        className="tabular-nums hidden text-right text-[var(--on-surface-variant)] md:table-cell"
+        inner="px-4 py-2"
+      >
         {formatDuration(stats.avgSeconds)}
-      </TableCell>
-      <TableCell className="px-2 py-2 text-right md:px-4">
+      </SlidingCell>
+      <SlidingCell className="text-right" inner="px-2 py-2 md:px-4">
         <ExcludeButton domain={stats.domain} onExclude={onExclude} />
-      </TableCell>
-    </FadingRow>
+      </SlidingCell>
+    </MotionRow>
   )
 }
