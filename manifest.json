@@ -3,7 +3,7 @@
   "name": "Tab Cadence",
   "version": "0.1.0",
   "description": "Local-first desktop Chrome extension that tracks active tab, window, and idle time.",
-  "permissions": ["tabs", "idle", "storage", "alarms"],
+  "permissions": ["tabs", "idle", "storage", "alarms", "favicon"],
   "background": {
     "service_worker": "service-worker.js"
   },

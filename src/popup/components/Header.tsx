@@ -3,6 +3,7 @@ import { Dashboard } from '@material-symbols-svg/react/rounded/icons/dashboard'
 import { LightMode } from '@material-symbols-svg/react/rounded/icons/light-mode'
 import { Timelapse } from '@material-symbols-svg/react/rounded/icons/timelapse'
 import type { ThemeMode } from '../../types/tracking'
+import { Tip } from '../../components/ui/tooltip'
 
 interface HeaderProps {
   theme: ThemeMode
@@ -56,30 +57,32 @@ export function Header({ theme, isPreviewMode, onToggleTheme }: HeaderProps) {
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-          title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[var(--radius-full)] text-[var(--on-surface-variant)] transition-colors hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
-        >
-          {isDark ? (
-            <LightMode className="h-5 w-5 fill-current" aria-hidden="true" />
-          ) : (
-            <DarkMode className="h-5 w-5 fill-current" aria-hidden="true" />
-          )}
-        </button>
+        <Tip content={isDark ? 'Switch to light theme' : 'Switch to dark theme'}>
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[var(--radius-full)] text-[var(--on-surface-variant)] transition-colors hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+          >
+            {isDark ? (
+              <LightMode className="h-5 w-5 fill-current" aria-hidden="true" />
+            ) : (
+              <DarkMode className="h-5 w-5 fill-current" aria-hidden="true" />
+            )}
+          </button>
+        </Tip>
 
-        <button
-          type="button"
-          onClick={() => void handleOpenDashboard()}
-          title="Open Dashboard"
-          aria-label="Open Dashboard"
-          className="flex h-9 cursor-pointer items-center gap-1.5 rounded-[var(--radius-full)] bg-[var(--secondary-container)] px-3 text-xs font-medium text-[var(--on-secondary-container)] transition-colors hover:bg-[var(--primary-container)] hover:text-[var(--on-primary-container)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
-        >
-          <Dashboard className="h-4 w-4 fill-current" aria-hidden="true" />
-          <span>Dashboard</span>
-        </button>
+        <Tip content="Open Dashboard">
+          <button
+            type="button"
+            onClick={() => void handleOpenDashboard()}
+            aria-label="Open Dashboard"
+            className="flex h-9 cursor-pointer items-center gap-1.5 rounded-[var(--radius-full)] bg-[var(--secondary-container)] px-3 text-xs font-medium text-[var(--on-secondary-container)] transition-colors hover:bg-[var(--primary-container)] hover:text-[var(--on-primary-container)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+          >
+            <Dashboard className="h-4 w-4 fill-current" aria-hidden="true" />
+            <span>Dashboard</span>
+          </button>
+        </Tip>
       </div>
     </header>
   )

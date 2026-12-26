@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Cell, Pie, PieChart } from 'recharts'
+import { useState } from 'react'
 import {
   Card,
   CardContent,
@@ -7,123 +6,36 @@ import {
   CardHeader,
   CardTitle,
 } from '../../components/ui/card'
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from '../../components/ui/chart'
+import { SiteDonut } from '../../components/SiteDonut'
+import { SiteIcon } from '../../components/SiteIcon'
 import type { DomainStats } from '../../types/tracking'
-import type { Timeframe } from './KpiCards'
+import { formatDuration } from '../../lib/format'
+import { toSlices } from '../../lib/slices'
 
 export interface TopSitesDonutProps {
-  domains: Record<string, DomainStats>
+  /** Longest first, already grouped. */
+  sites: DomainStats[]
   totalSeconds: number
-  timeframe?: Timeframe
-}
-
-interface SliceItem {
-  key: string
-  name: string
-  seconds: number
-  percent: number
-  fill: string
-}
-
-const SLICE_COLORS = [
-  'var(--chart-1)',
-  'var(--chart-2)',
-  'var(--chart-3)',
-  'var(--chart-4)',
-  'var(--chart-5)',
-] as const
-
-const OTHER_COLOR = 'var(--chart-6)'
-
-function formatDuration(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds))
-  const hours = Math.floor(safe / 3600)
-  const minutes = Math.floor((safe % 3600) / 60)
-  if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
-  if (minutes > 0) return `${minutes}m`
-  return `${safe}s`
+  periodKey: string
+  onSelectSite: (domain: string) => void
 }
 
 export function TopSitesDonut({
-  domains,
+  sites,
   totalSeconds,
-  timeframe = '7d',
+  periodKey,
+  onSelectSite,
 }: TopSitesDonutProps) {
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const [settledKey, setSettledKey] = useState<string | null>(null)
-  const animKey = timeframe
-  const shouldAnimate = !prefersReducedMotion && settledKey !== animKey
-
-  useEffect(() => {
-    if (prefersReducedMotion) return
-    const timer = window.setTimeout(() => setSettledKey(animKey), 550)
-    return () => window.clearTimeout(timer)
-  }, [animKey, prefersReducedMotion])
-
-  const { slices, chartConfig, effectiveTotal } = useMemo(() => {
-    const sorted = Object.values(domains)
-      .filter((entry) => entry.seconds > 0)
-      .toSorted((a, b) => b.seconds - a.seconds)
-
-    const computedTotal =
-      totalSeconds > 0
-        ? totalSeconds
-        : sorted.reduce((sum, entry) => sum + entry.seconds, 0)
-
-    if (sorted.length === 0 || computedTotal <= 0) {
-      return {
-        slices: [] as SliceItem[],
-        chartConfig: {} as ChartConfig,
-        effectiveTotal: 0,
-      }
-    }
-
-    const topFive = sorted.slice(0, 5)
-    const rest = sorted.slice(5)
-    const otherSeconds = rest.reduce((sum, entry) => sum + entry.seconds, 0)
-
-    const items: SliceItem[] = topFive.map((entry, idx) => ({
-      key: `site-${idx}`,
-      name: entry.domain,
-      seconds: entry.seconds,
-      percent: Math.round((entry.seconds / computedTotal) * 100),
-      fill: SLICE_COLORS[idx] ?? OTHER_COLOR,
-    }))
-
-    if (otherSeconds > 0) {
-      items.push({
-        key: 'other',
-        name: 'Other',
-        seconds: otherSeconds,
-        percent: Math.round((otherSeconds / computedTotal) * 100),
-        fill: OTHER_COLOR,
-      })
-    }
-
-    const config: ChartConfig = {}
-    for (const item of items) {
-      config[item.key] = {
-        label: item.name,
-        color: item.fill,
-      }
-    }
-
-    return {
-      slices: items,
-      chartConfig: config,
-      effectiveTotal: computedTotal,
-    }
-  }, [domains, totalSeconds])
+  // By name, so the highlight survives the live updates that rebuild the slices.
+  const [hovered, setHovered] = useState<string | null>(null)
+  const computedTotal =
+    totalSeconds > 0 ? totalSeconds : sites.reduce((sum, entry) => sum + entry.seconds, 0)
+  const slices = toSlices(sites, computedTotal)
+  const active = slices.find((slice) => slice.name === hovered)
+  const clearHover = () => setHovered(null)
 
   return (
-    <Card className="bg-[var(--surface-container-low)] ring-1 ring-[var(--outline-variant)]/40">
+    <Card className="@container">
       <CardHeader>
         <CardTitle className="text-[var(--on-surface)]">Top Sites</CardTitle>
         <CardDescription>Share of active time across domains</CardDescription>
@@ -144,121 +56,69 @@ export function TopSitesDonut({
             </p>
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-4">
-            <div className="relative h-[184px] w-[184px] shrink-0">
-              <ChartContainer
-                config={chartConfig}
-                initialDimension={{ width: 184, height: 184 }}
-                className="aspect-square h-[184px] w-[184px]"
-                aria-label="Donut chart showing share of active time for top domains"
-              >
-                <PieChart>
-                  <ChartTooltip
-                    content={
-                      <ChartTooltipContent
-                        hideLabel
-                        formatter={(value, _name, item) => {
-                          const entry = item.payload as SliceItem | undefined
-                          const seconds = Number(value ?? 0)
-                          return (
-                            <div className="flex w-full items-center justify-between gap-4">
-                              <div className="flex min-w-0 items-center gap-2">
-                                <span
-                                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                                  style={{
-                                    backgroundColor: entry?.fill ?? 'var(--chart-1)',
-                                  }}
-                                  aria-hidden="true"
-                                />
-                                <span className="truncate text-[var(--on-surface)]">
-                                  {entry?.name ?? ''}
-                                </span>
-                              </div>
-                              <span className="tabular-nums shrink-0 font-medium text-[var(--on-surface)]">
-                                {formatDuration(seconds)} ({entry?.percent ?? 0}%)
-                              </span>
-                            </div>
-                          )
-                        }}
-                      />
-                    }
-                  />
-                  <Pie
-                    key={animKey}
-                    data={slices}
-                    dataKey="seconds"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    startAngle={90}
-                    endAngle={-270}
-                    innerRadius={56}
-                    outerRadius={84}
-                    cornerRadius={4}
-                    paddingAngle={slices.length > 1 ? 2 : 0}
-                    stroke="none"
-                    strokeWidth={0}
-                    isAnimationActive={shouldAnimate}
-                    animationBegin={0}
-                    animationDuration={450}
-                    animationEasing="ease-out"
-                  >
-                    {slices.map((slice) => (
-                      <Cell
-                        key={slice.key}
-                        fill={slice.fill}
-                        stroke="none"
-                      />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ChartContainer>
-
-              <div
-                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
-                aria-hidden="true"
-              >
-                <span className="text-[11px] font-medium text-[var(--on-surface-variant)]">
-                  Total
-                </span>
-                <span className="tabular-nums text-lg font-semibold leading-tight text-[var(--on-surface)]">
-                  {formatDuration(effectiveTotal)}
-                </span>
-              </div>
-            </div>
+          <div className="flex flex-col items-center gap-6 @[560px]:flex-row @[560px]:gap-10">
+            <SiteDonut
+              slices={slices}
+              total={computedTotal}
+              size={264}
+              hovered={hovered}
+              onHover={setHovered}
+              onSelect={onSelectSite}
+              animationKey={periodKey}
+            />
 
             <ul
-              className="flex w-full min-w-0 flex-col gap-2"
+              className="flex w-full min-w-0 flex-1 flex-col gap-1"
               aria-label="Top sites legend"
+              onMouseLeave={clearHover}
             >
-              {slices.map((slice) => (
-                <li
-                  key={slice.key}
-                  className="flex items-center justify-between gap-3 text-xs"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: slice.fill }}
-                      aria-hidden="true"
-                    />
-                    <span
-                      className="truncate font-medium text-[var(--on-surface)]"
-                      title={slice.name}
+              {slices.map((slice) => {
+                const isOther = slice.key === 'other'
+                return (
+                  <li key={slice.key}>
+                    <button
+                      type="button"
+                      disabled={isOther}
+                      onClick={() => onSelectSite(slice.name)}
+                      onMouseEnter={() => setHovered(slice.name)}
+                      onFocus={() => setHovered(slice.name)}
+                      onBlur={clearHover}
+                      className={`flex w-full items-center gap-3 rounded-[var(--radius-md)] px-3 py-2 text-left transition-colors ${isOther ? '' : 'cursor-pointer'} ${active?.key === slice.key ? 'bg-[var(--surface-container-high)]' : ''}`}
                     >
-                      {slice.name}
-                    </span>
-                  </div>
-                  <div className="tabular-nums flex shrink-0 items-center gap-2">
-                    <span className="text-[var(--on-surface-variant)]">
-                      {formatDuration(slice.seconds)}
-                    </span>
-                    <span className="min-w-[30px] text-right font-medium text-[var(--on-surface)]">
-                      {slice.percent}%
-                    </span>
-                  </div>
-                </li>
-              ))}
+                      {isOther ? (
+                        <span
+                          className="size-7 shrink-0 rounded-full"
+                          style={{ backgroundColor: slice.fill }}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <SiteIcon domain={slice.name} size={28} />
+                      )}
+                      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <span className="flex items-center justify-between gap-3 text-sm">
+                          <span className="truncate font-medium text-[var(--on-surface)]">
+                            {slice.name}
+                          </span>
+                          <span className="flex shrink-0 items-center gap-3 tabular-nums">
+                            <span className="text-xs text-[var(--on-surface-variant)]">
+                              {formatDuration(slice.seconds)}
+                            </span>
+                            <span className="min-w-[34px] text-right font-semibold text-[var(--on-surface)]">
+                              {slice.percent}%
+                            </span>
+                          </span>
+                        </span>
+                        <span className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-container-highest)]">
+                          <span
+                            className="block h-full rounded-full"
+                            style={{ width: `${slice.percent}%`, backgroundColor: slice.fill }}
+                          />
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           </div>
         )}

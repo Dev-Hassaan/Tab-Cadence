@@ -2,17 +2,25 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createMockDashboardData } from '../data/mockStats'
 import type {
   ActiveSession,
+  BadgeLog,
   DailyRecord,
+  SessionLog,
   ThemeMode,
   ThemePreference,
   TrackingSettings,
 } from '../types/tracking'
+import { withLiveSession } from '../lib/liveTime'
 
 const DEFAULT_SETTINGS: TrackingSettings = {
   idleTimeoutSeconds: 60,
   excludedDomains: [],
   isTrackingPaused: false,
   retentionDays: null,
+  trackWatching: true,
+  trackListening: true,
+  dailyBudgetMinutes: null,
+  siteLimits: {},
+  rewardsEnabled: true,
 }
 
 const EMPTY_SESSION: ActiveSession = {
@@ -22,13 +30,6 @@ const EMPTY_SESSION: ActiveSession = {
   sessionStartTimestamp: null,
   lastTickTimestamp: null,
   isPaused: true,
-}
-
-function getLocalDateKey(date = new Date()): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
 }
 
 function isExtensionRuntime(): boolean {
@@ -92,11 +93,17 @@ export interface UseDashboardDataResult {
   resolvedTheme: ThemeMode
   isLoading: boolean
   isPreviewMode: boolean
+  /** Ticks every second. */
+  now: number
   updateSettings: (partial: Partial<TrackingSettings>) => Promise<UpdateSettingsResult>
   importData: (
     dailyRecords: Record<string, DailyRecord>,
     settings?: Partial<TrackingSettings>,
+    sessions?: SessionLog,
+    badges?: BadgeLog,
   ) => Promise<ImportDataResult>
+  badges: BadgeLog
+  saveBadges: (badges: BadgeLog) => Promise<void>
   clearHistory: () => Promise<SimpleActionResult>
   setTheme: (theme: ThemePreference) => Promise<SimpleActionResult>
 }
@@ -120,6 +127,7 @@ export function useDashboardData(): UseDashboardDataResult {
   const [themePreference, setThemePreference] = useState<ThemePreference>(
     () => initialMock?.theme ?? 'system',
   )
+  const [badges, setBadges] = useState<BadgeLog>({})
   const [systemTheme, setSystemTheme] = useState<ThemeMode>(getSystemTheme)
 
   const resolvedTheme: ThemeMode =
@@ -159,11 +167,13 @@ export function useDashboardData(): UseDashboardDataResult {
           'activeSession',
           'theme',
           'settings',
+          'badges',
         ])
         if (cancelled) return
 
         setRawDailyRecords((raw.dailyRecords as Record<string, DailyRecord> | undefined) ?? {})
         setActiveSession((raw.activeSession as ActiveSession | undefined) ?? EMPTY_SESSION)
+        setBadges((raw.badges as BadgeLog | undefined) ?? {})
         if (raw.settings && typeof raw.settings === 'object') {
           setSettings({
             ...DEFAULT_SETTINGS,
@@ -193,6 +203,9 @@ export function useDashboardData(): UseDashboardDataResult {
           (changes.dailyRecords.newValue as Record<string, DailyRecord> | undefined) ?? {},
         )
       }
+      if (changes.badges) {
+        setBadges((changes.badges.newValue as BadgeLog | undefined) ?? {})
+      }
       if (changes.activeSession) {
         setActiveSession(
           (changes.activeSession.newValue as ActiveSession | undefined) ?? EMPTY_SESSION,
@@ -217,49 +230,13 @@ export function useDashboardData(): UseDashboardDataResult {
     }
   }, [isPreviewMode])
 
-  const dailyRecords = useMemo<Record<string, DailyRecord>>(() => {
-    const activeDomain = activeSession.isPaused || settings.isTrackingPaused
-      ? null
-      : activeSession.domain
-    const lastTick = activeSession.lastTickTimestamp
-
-    if (!activeDomain || lastTick === null) {
-      return rawDailyRecords
-    }
-
-    const liveDelta = Math.max(0, Math.floor((now - lastTick) / 1000))
-    if (liveDelta === 0) {
-      return rawDailyRecords
-    }
-
-    const todayKey = getLocalDateKey(new Date(now))
-    const baseToday = rawDailyRecords[todayKey] ?? {
-      date: todayKey,
-      totalSeconds: 0,
-      domains: {},
-    }
-    const existingDomain = baseToday.domains[activeDomain] ?? {
-      domain: activeDomain,
-      seconds: 0,
-      visits: 1,
-      lastVisited: now,
-    }
-
-    return {
-      ...rawDailyRecords,
-      [todayKey]: {
-        date: todayKey,
-        totalSeconds: baseToday.totalSeconds + liveDelta,
-        domains: {
-          ...baseToday.domains,
-          [activeDomain]: {
-            ...existingDomain,
-            seconds: existingDomain.seconds + liveDelta,
-          },
-        },
-      },
-    }
-  }, [rawDailyRecords, activeSession, settings.isTrackingPaused, now])
+  const dailyRecords = useMemo(
+    () =>
+      settings.isTrackingPaused
+        ? rawDailyRecords
+        : withLiveSession(rawDailyRecords, activeSession, now),
+    [rawDailyRecords, activeSession, settings.isTrackingPaused, now],
+  )
 
   const activeDomain =
     activeSession.isPaused || settings.isTrackingPaused ? null : activeSession.domain
@@ -307,6 +284,8 @@ export function useDashboardData(): UseDashboardDataResult {
     async (
       incomingRecords: Record<string, DailyRecord>,
       incomingSettings?: Partial<TrackingSettings>,
+      incomingSessions?: SessionLog,
+      incomingBadges?: BadgeLog,
     ): Promise<ImportDataResult> => {
       if (isPreviewMode) {
         setRawDailyRecords((prev) => ({ ...prev, ...incomingRecords }))
@@ -320,6 +299,8 @@ export function useDashboardData(): UseDashboardDataResult {
         type: 'IMPORT_DATA',
         dailyRecords: incomingRecords,
         settings: incomingSettings,
+        sessions: incomingSessions,
+        badges: incomingBadges,
       })) as ImportDataResult | undefined
 
       return response ?? { ok: false, error: 'No response from background worker.' }
@@ -330,6 +311,7 @@ export function useDashboardData(): UseDashboardDataResult {
   const clearHistory = useCallback(async (): Promise<SimpleActionResult> => {
     if (isPreviewMode) {
       setRawDailyRecords({})
+      setBadges({})
       setActiveSession(EMPTY_SESSION)
       return { ok: true }
     }
@@ -340,6 +322,14 @@ export function useDashboardData(): UseDashboardDataResult {
 
     return response ?? { ok: false, error: 'No response from background worker.' }
   }, [isPreviewMode])
+
+  const saveBadges = useCallback(
+    async (earned: BadgeLog) => {
+      setBadges((prev) => ({ ...earned, ...prev }))
+      if (!isPreviewMode) await chrome.runtime.sendMessage({ type: 'SAVE_BADGES', badges: earned })
+    },
+    [isPreviewMode],
+  )
 
   const setTheme = useCallback(
     async (nextTheme: ThemePreference): Promise<SimpleActionResult> => {
@@ -367,9 +357,12 @@ export function useDashboardData(): UseDashboardDataResult {
     resolvedTheme,
     isLoading,
     isPreviewMode,
+    now,
     updateSettings,
     importData,
     clearHistory,
+    badges,
+    saveBadges,
     setTheme,
   }
 }

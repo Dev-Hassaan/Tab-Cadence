@@ -6,13 +6,7 @@ import type {
   ThemePreference,
   TrackingSettings,
 } from '../types/tracking'
-
-function getLocalDateKey(date = new Date()): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
+import { getLocalDateKey } from '../lib/format'
 
 export function createMockLiveState(): LiveTrackingState {
   const now = Date.now()
@@ -162,6 +156,11 @@ export function createMockDashboardData(): MockDashboardData {
       excludedDomains: ['localhost'],
       isTrackingPaused: false,
       retentionDays: null,
+      trackWatching: true,
+      trackListening: true,
+      dailyBudgetMinutes: 240,
+      siteLimits: { 'youtube.com': 30 },
+      rewardsEnabled: true,
     },
     theme: 'system',
   }

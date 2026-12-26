@@ -7,13 +7,8 @@ import type {
   ThemeMode,
   ThemePreference,
 } from '../types/tracking'
-
-function getLocalDateKey(date = new Date()): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
+import { getLocalDateKey } from '../lib/format'
+import { liveSecondsSince } from '../lib/liveTime'
 
 function createEmptyTodayRecord(): DailyRecord {
   return {
@@ -222,7 +217,7 @@ export function useLiveStats(): UseLiveStatsResult {
       return base
     }
 
-    const liveDelta = Math.max(0, Math.floor((now - lastTick) / 1000))
+    const liveDelta = liveSecondsSince(lastTick, now)
     if (liveDelta === 0) {
       return base
     }

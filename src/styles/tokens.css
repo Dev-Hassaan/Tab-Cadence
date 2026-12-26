@@ -48,13 +48,17 @@
   --chart-4: #f9ab00;
   --chart-5: #9334e6;
   --chart-6: #5f6368;
+  --chart-7: #d01884;
+  --chart-8: #e8710a;
+  --chart-9: #5c6bc0;
+  --chart-10: #a0522d;
 
   /* Heatmap Tonal Scale (Light Google Blue) */
   --heatmap-0: #e4e9f2;
-  --heatmap-1: #d3e3fd;
-  --heatmap-2: #8ab4f8;
-  --heatmap-3: #4285f4;
-  --heatmap-4: #1a73e8;
+  --heatmap-1: #aecbfa;
+  --heatmap-2: #6ea2f6;
+  --heatmap-3: #2b78ea;
+  --heatmap-4: #174ea6;
 
   /* Shape Radii (M3 Expressive Scale) */
   --radius-xs: 4px;
@@ -137,6 +141,10 @@
   --chart-4: #fdd663;
   --chart-5: #c58af9;
   --chart-6: #9aa0a6;
+  --chart-7: #ff8bcb;
+  --chart-8: #fcad70;
+  --chart-9: #9fa8da;
+  --chart-10: #d7a98c;
 
   /* Heatmap Tonal Scale (Dark Google Blue) */
   --heatmap-0: #282a2e;
@@ -207,6 +215,24 @@
   html.popup-page body {
     width: var(--chrome-popup-width);
     overflow-x: hidden;
+  }
+}
+
+@keyframes heatmap-wave {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lift {
+    transition: translate 0.2s ease-out;
+  }
+
+  .lift:hover,
+  .lift:focus-within {
+    translate: 0 -2px;
   }
 }
 

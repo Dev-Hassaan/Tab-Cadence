@@ -4,56 +4,36 @@ import { Schedule } from '@material-symbols-svg/react/rounded/icons/schedule'
 import { Timer } from '@material-symbols-svg/react/rounded/icons/timer'
 import { TrendingDown } from '@material-symbols-svg/react/rounded/icons/trending-down'
 import { TrendingUp } from '@material-symbols-svg/react/rounded/icons/trending-up'
+import { CountUp } from '../../components/motion/CountUp'
+import { Rise } from '../../components/motion/Rise'
 import { Card, CardContent } from '../../components/ui/card'
-
-export type Timeframe = 'today' | '7d' | '30d'
+import { formatDuration } from '../../lib/format'
+import type { Period } from '../../lib/period'
+import { percentChange } from '../../lib/summary'
+import { GoalRing } from './GoalRing'
+import { Tip } from '../../components/ui/tooltip'
 
 export interface KpiCardsProps {
   totalSeconds: number
   previousTotalSeconds: number
   topDomain: { domain: string; seconds: number } | null
+  listeningSeconds: number
   totalVisits: number
-  timeframe: Timeframe
-}
-
-function formatClock(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds))
-  const hours = Math.floor(safe / 3600)
-  const minutes = Math.floor((safe % 3600) / 60)
-  const seconds = safe % 60
-  return [hours, minutes, seconds]
-    .map((part) => String(part).padStart(2, '0'))
-    .join(':')
-}
-
-function formatDuration(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds))
-  const hours = Math.floor(safe / 3600)
-  const minutes = Math.floor((safe % 3600) / 60)
-  const seconds = safe % 60
-  if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
-  if (minutes > 0) return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`
-  return `${seconds}s`
-}
-
-function getPreviousPeriodLabel(timeframe: Timeframe): string {
-  if (timeframe === 'today') return 'vs yesterday'
-  if (timeframe === '7d') return 'vs prev 7d'
-  return 'vs prev 30d'
+  period: Period
+  /** Today against the daily budget, when rewards are on and a budget is set. */
+  goal?: { seconds: number; budgetSeconds: number }
 }
 
 export function KpiCards({
   totalSeconds,
   previousTotalSeconds,
   topDomain,
+  listeningSeconds,
   totalVisits,
-  timeframe,
+  period,
+  goal,
 }: KpiCardsProps) {
-  const hasPrevious = previousTotalSeconds > 0
-  const deltaPct = hasPrevious
-    ? Math.round(((totalSeconds - previousTotalSeconds) / previousTotalSeconds) * 100)
-    : null
-  const periodLabel = getPreviousPeriodLabel(timeframe)
+  const deltaPct = percentChange(totalSeconds, previousTotalSeconds)
 
   const topSharePct =
     topDomain && totalSeconds > 0
@@ -69,7 +49,8 @@ export function KpiCards({
       role="region"
       aria-label="Key browsing metrics"
     >
-      <Card className="bg-[var(--primary-container)] text-[var(--on-primary-container)] ring-0">
+      <Rise order={0} className="lift">
+      <Card className="h-full bg-[var(--primary-container)] text-[var(--on-primary-container)]">
         <CardContent className="flex h-full flex-col justify-between gap-3 py-1">
           <div className="flex items-center justify-between gap-2 text-xs font-medium opacity-85">
             <span>Total Active Time</span>
@@ -77,7 +58,7 @@ export function KpiCards({
           </div>
 
           <div className="tabular-nums text-3xl leading-none font-semibold tracking-tight">
-            {formatClock(totalSeconds)}
+            <CountUp value={totalSeconds} format={formatDuration} replayKey={period.key} />
           </div>
 
           <div className="flex items-center gap-1.5 text-xs font-medium">
@@ -95,27 +76,35 @@ export function KpiCards({
                   <Remove className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 )}
                 <span>
-                  {deltaPct > 0 ? `+${deltaPct}%` : `${deltaPct}%`} {periodLabel}
+                  {deltaPct > 0 ? `+${deltaPct}%` : `${deltaPct}%`} {period.compareLabel}
                 </span>
               </span>
             )}
           </div>
+
+          {listeningSeconds > 0 && (
+            <div className="tabular-nums text-xs opacity-85">
+              Listening {formatDuration(listeningSeconds)}
+            </div>
+          )}
         </CardContent>
       </Card>
+      </Rise>
 
-      <Card className="bg-[var(--surface-container-low)] ring-1 ring-[var(--outline-variant)]/40">
+      <Card>
         <CardContent className="flex h-full flex-col justify-between gap-3 py-1">
           <div className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--on-surface-variant)]">
             <span>Top Domain</span>
             <Public className="h-4 w-4 shrink-0 fill-current" aria-hidden="true" />
           </div>
 
-          <div
-            className="truncate text-2xl leading-tight font-semibold tracking-tight text-[var(--on-surface)]"
-            title={topDomain?.domain}
-          >
-            {topDomain ? topDomain.domain : '—'}
-          </div>
+          <Tip content={topDomain?.domain}>
+            <div
+              className="truncate text-2xl leading-tight font-semibold tracking-tight text-[var(--on-surface)]"
+            >
+              {topDomain ? topDomain.domain : '—'}
+            </div>
+          </Tip>
 
           <div className="tabular-nums text-xs text-[var(--on-surface-variant)]">
             {topDomain && totalSeconds > 0
@@ -125,15 +114,21 @@ export function KpiCards({
         </CardContent>
       </Card>
 
-      <Card className="bg-[var(--surface-container-low)] ring-1 ring-[var(--outline-variant)]/40">
+      <Card>
         <CardContent className="flex h-full flex-col justify-between gap-3 py-1">
           <div className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--on-surface-variant)]">
             <span>Focus Snapshot</span>
             <Timer className="h-4 w-4 shrink-0 fill-current" aria-hidden="true" />
           </div>
 
+          <div className="flex items-end justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-3">
           <div className="tabular-nums text-3xl leading-none font-semibold tracking-tight text-[var(--on-surface)]">
-            {safeVisits.toLocaleString()}{' '}
+            <CountUp
+              value={safeVisits}
+              format={(value) => Math.round(value).toLocaleString()}
+              replayKey={period.key}
+            />{' '}
             <span className="text-base font-medium text-[var(--on-surface-variant)]">
               {safeVisits === 1 ? 'visit' : 'visits'}
             </span>
@@ -143,6 +138,9 @@ export function KpiCards({
             {safeVisits > 0
               ? `Avg ${formatDuration(avgSecondsPerVisit)} per visit`
               : 'No visits recorded yet'}
+          </div>
+            </div>
+            {goal && <GoalRing {...goal} />}
           </div>
         </CardContent>
       </Card>

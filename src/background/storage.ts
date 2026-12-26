@@ -1,16 +1,28 @@
 import type {
   ActiveSession,
   DailyRecord,
+  LastVisit,
+  ListeningSession,
+  SessionEntry,
+  SessionLog,
   StorageSchema,
   ThemePreference,
   TrackingSettings,
 } from '../types/tracking'
+import { getLocalDateKey } from './time'
+
+export const SESSIONS_PREFIX = 'sessions:'
 
 export const DEFAULT_SETTINGS: TrackingSettings = {
   idleTimeoutSeconds: 60,
   excludedDomains: [],
   isTrackingPaused: false,
   retentionDays: null,
+  trackWatching: true,
+  trackListening: true,
+  dailyBudgetMinutes: null,
+  siteLimits: {},
+  rewardsEnabled: true,
 }
 
 export const EMPTY_SESSION: ActiveSession = {
@@ -27,17 +39,14 @@ const DATE_KEY_RE = /^(\d{4})-(\d{2})-(\d{2})$/
 
 export interface BackgroundStorage extends StorageSchema {
   settings: TrackingSettings
+  listeningSession: ListeningSession | null
+  lastVisit: LastVisit | null
+  /** Finished sessions not yet written. */
+  pendingLog: SessionEntry[]
 }
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-export function getLocalDateKey(date = new Date()): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
 }
 
 export function extractTrackableDomain(rawUrl?: string): string | null {
@@ -84,6 +93,10 @@ export function normalizeThemePreference(value: unknown): ThemePreference | unde
   return undefined
 }
 
+function isMinutes(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 1440
+}
+
 export function sanitizeSettings(
   input: unknown,
   base: TrackingSettings = DEFAULT_SETTINGS,
@@ -93,6 +106,11 @@ export function sanitizeSettings(
     excludedDomains: [...base.excludedDomains],
     isTrackingPaused: base.isTrackingPaused,
     retentionDays: base.retentionDays,
+    trackWatching: base.trackWatching,
+    trackListening: base.trackListening,
+    dailyBudgetMinutes: base.dailyBudgetMinutes,
+    siteLimits: { ...base.siteLimits },
+    rewardsEnabled: base.rewardsEnabled,
   }
 
   if (!isPlainObject(input)) {
@@ -124,7 +142,39 @@ export function sanitizeSettings(
     next.retentionDays = input.retentionDays
   }
 
+  if (typeof input.trackWatching === 'boolean') {
+    next.trackWatching = input.trackWatching
+  }
+
+  if (typeof input.trackListening === 'boolean') {
+    next.trackListening = input.trackListening
+  }
+
+  if (typeof input.rewardsEnabled === 'boolean') {
+    next.rewardsEnabled = input.rewardsEnabled
+  }
+
+  if (input.dailyBudgetMinutes === null || isMinutes(input.dailyBudgetMinutes)) {
+    next.dailyBudgetMinutes = input.dailyBudgetMinutes
+  }
+
+  if (isPlainObject(input.siteLimits)) {
+    next.siteLimits = {}
+    for (const [site, minutes] of Object.entries(input.siteLimits)) {
+      const domain = normalizeDomain(site)
+      if (domain && isMinutes(minutes)) next.siteLimits[domain] = minutes
+    }
+  }
+
   return next
+}
+
+/** The oldest day auto-delete keeps. */
+export function retentionCutoffKey(retentionDays: number, now = Date.now()): string {
+  const cutoff = new Date(now)
+  cutoff.setHours(0, 0, 0, 0)
+  cutoff.setDate(cutoff.getDate() - retentionDays)
+  return getLocalDateKey(cutoff)
 }
 
 export function pruneOldRecords(
@@ -134,11 +184,7 @@ export function pruneOldRecords(
 ): boolean {
   if (retentionDays === null) return false
 
-  const cutoff = new Date(now)
-  cutoff.setHours(0, 0, 0, 0)
-  cutoff.setDate(cutoff.getDate() - retentionDays)
-  const cutoffKey = getLocalDateKey(cutoff)
-
+  const cutoffKey = retentionCutoffKey(retentionDays, now)
   let pruned = false
   for (const dateKey of Object.keys(dailyRecords)) {
     if (DATE_KEY_RE.test(dateKey) && dateKey < cutoffKey) {
@@ -163,88 +209,14 @@ export function ensureDailyRecord(
   return dailyRecords[dateKey]
 }
 
-function addSecondsToRecord(
-  dailyRecords: Record<string, DailyRecord>,
-  dateKey: string,
-  domain: string,
-  seconds: number,
-  timestamp: number,
-): void {
-  if (seconds <= 0) return
-  const record = ensureDailyRecord(dailyRecords, dateKey)
-  if (!record.domains[domain]) {
-    record.domains[domain] = {
-      domain,
-      seconds: 0,
-      visits: 0,
-      lastVisited: timestamp,
-    }
-  }
-  record.domains[domain].seconds += seconds
-  record.domains[domain].lastVisited = timestamp
-  record.totalSeconds += seconds
-}
-
-export function flushElapsed(
-  storage: BackgroundStorage,
-  now: number,
-  snapToNow: boolean,
-): boolean {
-  const session = storage.activeSession
-  if (!session.domain || session.isPaused || session.lastTickTimestamp === null) {
-    return false
-  }
-
-  const elapsedMs = now - session.lastTickTimestamp
-  if (elapsedMs < 1000) {
-    if (snapToNow) {
-      session.lastTickTimestamp = now
-      return true
-    }
-    return false
-  }
-
-  const wholeSeconds = Math.floor(elapsedMs / 1000)
-  let cursorMs = session.lastTickTimestamp
-  let remainingSeconds = wholeSeconds
-
-  while (remainingSeconds > 0) {
-    const cursorDate = new Date(cursorMs)
-    const dateKey = getLocalDateKey(cursorDate)
-    const nextMidnight = new Date(
-      cursorDate.getFullYear(),
-      cursorDate.getMonth(),
-      cursorDate.getDate() + 1,
-    ).getTime()
-    const secondsUntilMidnight = Math.ceil((nextMidnight - cursorMs) / 1000)
-    const chunk = Math.min(remainingSeconds, Math.max(1, secondsUntilMidnight))
-    const chunkEndMs = cursorMs + chunk * 1000
-
-    addSecondsToRecord(
-      storage.dailyRecords,
-      dateKey,
-      session.domain,
-      chunk,
-      Math.min(chunkEndMs, now),
-    )
-
-    cursorMs = chunkEndMs
-    remainingSeconds -= chunk
-  }
-
-  session.lastTickTimestamp = snapToNow
-    ? now
-    : session.lastTickTimestamp + wholeSeconds * 1000
-
-  return true
-}
-
 export async function readStorage(): Promise<BackgroundStorage> {
   const raw = await chrome.storage.local.get([
     'dailyRecords',
     'activeSession',
     'theme',
     'settings',
+    'listeningSession',
+    'lastVisit',
   ])
   const dailyRecords =
     (raw.dailyRecords as Record<string, DailyRecord> | undefined) ?? {}
@@ -256,7 +228,58 @@ export async function readStorage(): Promise<BackgroundStorage> {
     activeSession,
     theme: normalizeThemePreference(raw.theme),
     settings: sanitizeSettings(raw.settings, DEFAULT_SETTINGS),
+    listeningSession: (raw.listeningSession as ListeningSession | null | undefined) ?? null,
+    lastVisit: (raw.lastVisit as LastVisit | null | undefined) ?? null,
+    pendingLog: [],
   }
+}
+
+export async function readSessions(dateKeys: string[]): Promise<SessionLog> {
+  const keys = dateKeys.map((dateKey) => SESSIONS_PREFIX + dateKey)
+  const raw = await chrome.storage.local.get(keys)
+  return Object.fromEntries(
+    dateKeys.map((dateKey) => [
+      dateKey,
+      (raw[SESSIONS_PREFIX + dateKey] as SessionEntry[] | undefined) ?? [],
+    ]),
+  )
+}
+
+/** Removes the log for every day `shouldRemove` picks. */
+export async function removeSessions(shouldRemove: (dateKey: string) => boolean): Promise<void> {
+  const keys = Object.keys(await chrome.storage.local.get(null)).filter(
+    (key) => key.startsWith(SESSIONS_PREFIX) && shouldRemove(key.slice(SESSIONS_PREFIX.length)),
+  )
+  if (keys.length > 0) await chrome.storage.local.remove(keys)
+}
+
+// Unknown after a worker restart, so the first good save clears any old warning.
+let saveFailed: boolean | null = null
+
+async function reportSave(error: unknown): Promise<void> {
+  const failed = error !== null
+  if (!failed && saveFailed === false) return
+  saveFailed = failed
+
+  if (failed) {
+    const message = error instanceof Error ? error.message : String(error)
+    await chrome.storage.session.set({ saveError: { message, at: Date.now() } })
+    await chrome.action.setBadgeBackgroundColor({ color: '#d93025' })
+  } else {
+    await chrome.storage.session.remove('saveError')
+  }
+  await chrome.action.setBadgeText({ text: failed ? '!' : '' })
+}
+
+/** The one way to save: a failure (usually a full quota) is shown to the user. */
+export async function saveToStorage(payload: Record<string, unknown>): Promise<void> {
+  try {
+    await chrome.storage.local.set(payload)
+  } catch (error) {
+    await reportSave(error)
+    throw error
+  }
+  await reportSave(null)
 }
 
 export async function writeStorage(
@@ -266,9 +289,22 @@ export async function writeStorage(
   const payload: Record<string, unknown> = {
     dailyRecords: storage.dailyRecords,
     activeSession: storage.activeSession,
+    listeningSession: storage.listeningSession,
+    lastVisit: storage.lastVisit,
   }
   if (includeSettings) {
     payload.settings = storage.settings
   }
-  await chrome.storage.local.set(payload)
+
+  if (storage.pendingLog.length > 0) {
+    const dateKeys = storage.pendingLog.map((entry) => getLocalDateKey(new Date(entry.start)))
+    const log = await readSessions([...new Set(dateKeys)])
+    storage.pendingLog.forEach((entry, index) => log[dateKeys[index]].push(entry))
+    for (const [dateKey, entries] of Object.entries(log)) {
+      payload[SESSIONS_PREFIX + dateKey] = entries
+    }
+  }
+
+  await saveToStorage(payload)
+  storage.pendingLog = []
 }
