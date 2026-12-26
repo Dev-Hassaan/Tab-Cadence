@@ -1,90 +1,149 @@
+import { useMemo, useState } from 'react'
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from '@/components/ui/chart'
+import { useEntranceAnimation } from '../../../hooks/useEntranceAnimation'
+import { dailyRhythm, hourlySeconds } from '../../../lib/activity'
 import { formatDuration } from '../../../lib/format'
+import type { SessionEntry, SessionLog } from '../../../types/tracking'
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const DAYS = ['All week', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`
+const chartConfig = { seconds: { label: 'Active', color: 'var(--chart-1)' } } satisfies ChartConfig
 
-function HourAxis() {
-  return (
-    <div className="flex justify-between text-xs text-[var(--on-surface-variant)] tabular-nums">
-      {[0, 6, 12, 18, 23].map((hour) => (
-        <span key={hour}>{hourLabel(hour)}</span>
-      ))}
-    </div>
-  )
+const tooltip = (
+  <ChartTooltip
+    content={
+      <ChartTooltipContent
+        formatter={(value) => (
+          <span className="font-medium tabular-nums">{formatDuration(Number(value))} active</span>
+        )}
+      />
+    }
+  />
+)
+
+/** The hours with anything in them, plus one quiet hour on each side. */
+function busyRange(hours: number[]) {
+  const first = hours.findIndex((value) => value > 0)
+  if (first < 0) return [0, 24]
+  const last = hours.findLastIndex((value) => value > 0)
+  return [Math.max(0, first - 1), Math.min(24, last + 2)]
 }
 
-function HourlyChart({ hours }: { hours: number[] }) {
+const toPoints = (hours: number[], [from, to]: number[]) =>
+  hours.slice(from, to).map((value, i) => ({ hour: hourLabel(from + i), seconds: value }))
+
+function HourlyChart({ dateKey, entries }: { dateKey: string; entries: SessionEntry[] }) {
+  const animate = useEntranceAnimation(dateKey)
+  const hours = useMemo(() => hourlySeconds(entries), [entries])
+
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-[var(--on-surface)]">By hour</CardTitle>
         <CardDescription>Active time in each hour of this day.</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-1 flex-col justify-end gap-2">
-        <div className="flex h-32 items-end gap-1">
-          {hours.map((seconds, hour) => {
-            const label = `${hourLabel(hour)}: ${formatDuration(seconds)}`
-            return (
-              <span key={hour} role="img" aria-label={label} title={label} className="flex h-full flex-1 items-end">
-                <span
-                  className="block w-full rounded-t-[4px] bg-[var(--chart-1)]"
-                  style={{ height: `${Math.min(100, (seconds / 3600) * 100)}%` }}
-                />
-              </span>
-            )
-          })}
-        </div>
-        <HourAxis />
+      <CardContent className="flex flex-1 flex-col justify-end">
+        <ChartContainer
+          config={chartConfig}
+          className="aspect-auto h-52 w-full"
+          aria-label="Bar chart of active time in each hour of this day"
+        >
+          <BarChart data={toPoints(hours, busyRange(hours))} margin={{ left: 4, right: 4 }}>
+            <CartesianGrid vertical={false} />
+            <XAxis dataKey="hour" tickLine={false} axisLine={false} minTickGap={16} />
+            <YAxis hide domain={[0, 3600]} />
+            {tooltip}
+            <Bar
+              key={animate ? dateKey : 'still'}
+              dataKey="seconds"
+              fill="var(--color-seconds)"
+              radius={[6, 6, 0, 0]}
+              isAnimationActive={animate}
+              animationDuration={400}
+            />
+          </BarChart>
+        </ChartContainer>
       </CardContent>
     </Card>
   )
 }
 
-function WeekdayHeatmap({ grid }: { grid: number[][] }) {
-  const max = Math.max(1, ...grid.flat())
+function DailyRhythm({ log }: { log: SessionLog }) {
+  const [day, setDay] = useState(0)
+  const animate = useEntranceAnimation(String(day))
+  const rhythm = useMemo(() => dailyRhythm(log), [log])
+  const hours = rhythm[day]
+  const peak = Math.max(...hours)
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-[var(--on-surface)]">Weekday and hour</CardTitle>
-        <CardDescription>When you usually browse, across the whole log.</CardDescription>
+        <CardTitle className="text-[var(--on-surface)]">Daily rhythm</CardTitle>
+        <CardDescription aria-live="polite">
+          {peak > 0
+            ? `Busiest around ${hourLabel(hours.indexOf(peak))}, on an average day.`
+            : 'Nothing logged on this weekday yet.'}
+        </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-1">
-        {grid.map((row, day) => (
-          <div key={WEEKDAYS[day]} className="flex items-center gap-2">
-            <span className="w-8 shrink-0 text-xs text-[var(--on-surface-variant)]">{WEEKDAYS[day]}</span>
-            <div className="grid flex-1 grid-cols-[repeat(24,minmax(0,1fr))] gap-px">
-              {row.map((seconds, hour) => {
-                const label = `${WEEKDAYS[day]} ${hourLabel(hour)}: ${formatDuration(seconds)}`
-                return (
-                  <span
-                    key={hour}
-                    role="img"
-                    aria-label={label}
-                    title={label}
-                    className="h-4 rounded-[2px]"
-                    style={{
-                      backgroundColor: `var(--heatmap-${seconds > 0 ? Math.ceil((seconds / max) * 4) : 0})`,
-                    }}
-                  />
-                )
-              })}
-            </div>
-          </div>
-        ))}
-        <div className="pl-10">
-          <HourAxis />
+      <CardContent className="flex flex-1 flex-col justify-end gap-3">
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Weekday">
+          {DAYS.map((name, index) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={day === index}
+              onClick={() => setDay(index)}
+              className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors ${day === index ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'bg-[var(--surface-container-high)] text-[var(--on-surface-variant)] hover:text-[var(--on-surface)]'}`}
+            >
+              {name}
+            </button>
+          ))}
         </div>
+        <ChartContainer
+          config={chartConfig}
+          className="aspect-auto h-40 w-full"
+          aria-label="Curve of average active time by hour of day"
+        >
+          {/* The same hours for every weekday, so switching days compares fairly. */}
+          <AreaChart
+            data={toPoints(hours, busyRange(rhythm[0]))}
+            margin={{ top: 8, left: 4, right: 4 }}
+          >
+            <CartesianGrid vertical={false} />
+            <XAxis dataKey="hour" tickLine={false} axisLine={false} minTickGap={16} />
+            <YAxis hide domain={[0, 'dataMax']} />
+            {tooltip}
+            <Area
+              key={day}
+              type="monotone"
+              dataKey="seconds"
+              stroke="var(--color-seconds)"
+              strokeWidth={3}
+              fill="var(--color-seconds)"
+              fillOpacity={0.15}
+              isAnimationActive={animate}
+              animationDuration={450}
+              activeDot={{ r: 6 }}
+            />
+          </AreaChart>
+        </ChartContainer>
       </CardContent>
     </Card>
   )
 }
 
-export function HourCharts({ hours, grid }: { hours: number[]; grid: number[][] }) {
+export function HourCharts(props: { dateKey: string; entries: SessionEntry[]; log: SessionLog }) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <HourlyChart hours={hours} />
-      <WeekdayHeatmap grid={grid} />
+      <HourlyChart dateKey={props.dateKey} entries={props.entries} />
+      <DailyRhythm log={props.log} />
     </div>
   )
 }

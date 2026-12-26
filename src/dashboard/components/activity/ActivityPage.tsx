@@ -10,10 +10,8 @@ import type { UseDashboardDataResult } from '../../../hooks/useDashboardData'
 import { useSessionLog } from '../../../hooks/useSessionLog'
 import {
   dayStats,
-  hourlySeconds,
   secondsByTimeOfDay,
   toCsv,
-  weekdayHourSeconds,
 } from '../../../lib/activity'
 import { formatFullDate, getLocalDateKey, parseDateKey } from '../../../lib/format'
 import type { SessionEntry } from '../../../types/tracking'
@@ -48,7 +46,6 @@ export function ActivityPage({ data }: { data: UseDashboardDataResult }) {
   const closeNotice = useCallback(() => setNotice(null), [])
 
   const entries = useMemo(() => log[dateKey] ?? [], [log, dateKey])
-  const grid = useMemo(() => weekdayHourSeconds(log), [log])
   const before = log[shiftDay(dateKey, -1)]
   const previousSeconds = before
     ? secondsByTimeOfDay(
@@ -124,10 +121,10 @@ export function ActivityPage({ data }: { data: UseDashboardDataResult }) {
               <DayStatsCards stats={dayStats(entries)} previousSeconds={previousSeconds} isToday={isToday} />
             </Rise>
             <Rise order={1}>
-              <Timeline dateKey={dateKey} entries={entries} />
+              <Timeline key={dateKey} entries={entries} />
             </Rise>
             <Rise order={2}>
-              <HourCharts hours={hourlySeconds(entries)} grid={grid} />
+              <HourCharts dateKey={dateKey} entries={entries} log={log} />
             </Rise>
             <Rise order={3}>
               <SessionList

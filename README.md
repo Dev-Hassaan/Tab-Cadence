@@ -38,9 +38,9 @@ Everything stays on your computer inside Chrome's local storage (`chrome.storage
 - **Off switch:** Turn **Rewards** off to hide all of it.
 
 ### Activity Page
-- **One day at a time:** Timeline, active time by hour, and a searchable session log with start, end and why each session ended.
+- **One day at a time:** A timeline with a row for each top site, active time by hour, and a searchable session log with start, end and why each session ended.
 - **Focus numbers:** Longest focus stretch (one site, pauses up to 1 minute), average session, breaks (pauses of 5 minutes or more), site switches per active hour, and a comparison with the day before up to the same time.
-- **Weekday and hour:** When you usually browse, across the whole log.
+- **Daily rhythm:** A curve of when you usually browse, for the whole week or one weekday, averaged over the logged days.
 - **Fix mistakes:** Delete a wrong session to take its time off that day. Sessions still running cannot be deleted.
 - **CSV export:** Every logged session.
 - **Two more badges:** Deep focus and Regular breaks.

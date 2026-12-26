@@ -78,14 +78,23 @@ export function hourlySeconds(entries: SessionEntry[] = []): number[] {
   return hours
 }
 
-/** Active seconds by weekday (Monday first) and hour, over the whole log. */
-export function weekdayHourSeconds(log: SessionLog): number[][] {
-  const grid = Array.from({ length: 7 }, () => new Array<number>(24).fill(0))
+/**
+ * Average active seconds in each hour, over the days that have a log. The first row is the
+ * whole week, then Monday to Sunday.
+ */
+export function dailyRhythm(log: SessionLog): number[][] {
+  const totals = Array.from({ length: 8 }, () => new Array<number>(24).fill(0))
+  const days = new Array<number>(8).fill(0)
   for (const [dateKey, entries] of Object.entries(log)) {
-    const row = grid[(parseDateKey(dateKey).getDay() + 6) % 7]
-    hourlySeconds(entries).forEach((seconds, hour) => (row[hour] += seconds))
+    if (!activeEntries(entries).length) continue
+    const weekday = 1 + ((parseDateKey(dateKey).getDay() + 6) % 7)
+    const hours = hourlySeconds(entries)
+    for (const row of [0, weekday]) {
+      days[row] += 1
+      hours.forEach((seconds, hour) => (totals[row][hour] += seconds))
+    }
   }
-  return grid
+  return totals.map((row, i) => row.map((seconds) => Math.round(seconds / Math.max(1, days[i]))))
 }
 
 /** Active seconds on `dateKey` up to the clock time of `now`, for a fair comparison. */
