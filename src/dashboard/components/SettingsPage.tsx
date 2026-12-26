@@ -5,6 +5,7 @@ import { Palette } from '@material-symbols-svg/react/rounded/icons/palette'
 import { Schedule } from '@material-symbols-svg/react/rounded/icons/schedule'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
+import { Rise } from '../../components/motion/Rise'
 import {
   Card,
   CardContent,
@@ -24,6 +25,7 @@ import { Switch } from '@/components/ui/switch'
 import type { UseDashboardDataResult } from '../../hooks/useDashboardData'
 import type { ThemePreference, TrackingSettings } from '../../types/tracking'
 import { DataBackupCard } from './DataBackupCard'
+import { GoalsCard } from './GoalsCard'
 
 export interface SettingsPageProps {
   data: UseDashboardDataResult
@@ -37,6 +39,19 @@ const IDLE_LABELS: Record<string, string> = {
   '120': '2 minutes',
   '300': '5 minutes',
 }
+
+const SOUND_SETTINGS = [
+  {
+    key: 'trackWatching',
+    label: 'Count Watching',
+    help: 'Keep counting hands-off while the tab you are on plays sound.',
+  },
+  {
+    key: 'trackListening',
+    label: 'Track Listening',
+    help: 'Record sound from other tabs separately. It is never added to active time.',
+  },
+] as const
 
 const THEME_LABELS: Record<ThemePreference, string> = {
   system: 'System',
@@ -109,7 +124,8 @@ export function SettingsPage({ data }: SettingsPageProps) {
         </p>
       </header>
 
-      <Card className="bg-[var(--surface-container-low)] ring-0">
+      <Rise order={0}>
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base text-[var(--on-surface)]">
             <Schedule className="size-4 fill-current text-[var(--primary)]" aria-hidden="true" />
@@ -135,6 +151,22 @@ export function SettingsPage({ data }: SettingsPageProps) {
               aria-label="Pause all tracking"
             />
           </div>
+
+          {SOUND_SETTINGS.map((item) => (
+            <div key={item.key} className="flex items-center justify-between gap-4 py-4">
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium text-[var(--on-surface)]">{item.label}</p>
+                <p className="text-xs text-[var(--on-surface-variant)]">{item.help}</p>
+              </div>
+              <Switch
+                checked={settings[item.key]}
+                onCheckedChange={(checked) => {
+                  void data.updateSettings({ [item.key]: Boolean(checked) })
+                }}
+                aria-label={item.label}
+              />
+            </div>
+          ))}
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-4">
             <div className="space-y-0.5">
@@ -168,8 +200,10 @@ export function SettingsPage({ data }: SettingsPageProps) {
           </div>
         </CardContent>
       </Card>
+      </Rise>
 
-      <Card className="bg-[var(--surface-container-low)] ring-0">
+      <Rise order={1}>
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base text-[var(--on-surface)]">
             <Block className="size-4 fill-current text-[var(--primary)]" aria-hidden="true" />
@@ -228,8 +262,10 @@ export function SettingsPage({ data }: SettingsPageProps) {
           )}
         </CardContent>
       </Card>
+      </Rise>
 
-      <Card className="bg-[var(--surface-container-low)] ring-0">
+      <Rise order={2}>
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base text-[var(--on-surface)]">
             <Palette className="size-4 fill-current text-[var(--primary)]" aria-hidden="true" />
@@ -270,8 +306,15 @@ export function SettingsPage({ data }: SettingsPageProps) {
           </div>
         </CardContent>
       </Card>
+      </Rise>
 
-      <DataBackupCard data={data} />
+      <Rise order={3}>
+        <GoalsCard data={data} />
+      </Rise>
+
+      <Rise order={4}>
+        <DataBackupCard data={data} />
+      </Rise>
     </section>
   )
 }

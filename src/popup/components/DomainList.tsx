@@ -1,6 +1,6 @@
 import { Public } from '@material-symbols-svg/react/rounded/icons/public'
 import { SwapVert } from '@material-symbols-svg/react/rounded/icons/swap-vert'
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { useMemo, useState } from 'react'
 import { Cell, Pie, PieChart } from 'recharts'
 import {
@@ -9,7 +9,12 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@/components/ui/chart'
+import { Rise } from '../../components/motion/Rise'
+import { useEntranceAnimation } from '../../hooks/useEntranceAnimation'
+import { formatDuration } from '../../lib/format'
+import { OTHER_COLOR, siteColor } from '../../lib/siteColor'
 import type { DomainStats } from '../../types/tracking'
+import { Tip } from '../../components/ui/tooltip'
 
 interface DomainListProps {
   domains: Record<string, DomainStats>
@@ -18,26 +23,6 @@ interface DomainListProps {
 }
 
 type SortMode = 'time' | 'name' | 'visits'
-
-const CHART_COLORS = [
-  'var(--chart-1)',
-  'var(--chart-2)',
-  'var(--chart-3)',
-  'var(--chart-4)',
-  'var(--chart-5)',
-  'var(--chart-6)',
-]
-
-function formatDurationCompact(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds))
-  const hours = Math.floor(safe / 3600)
-  const minutes = Math.floor((safe % 3600) / 60)
-  const seconds = safe % 60
-
-  if (hours > 0) return `${hours}h ${minutes}m`
-  if (minutes > 0) return `${minutes}m ${seconds}s`
-  return `${seconds}s`
-}
 
 const SORT_LABELS: Record<SortMode, string> = {
   time: 'Time',
@@ -57,6 +42,8 @@ export function DomainList({
   activeDomain,
 }: DomainListProps) {
   const [sortMode, setSortMode] = useState<SortMode>('time')
+  const reduceMotion = useReducedMotion()
+  const animateChart = useEntranceAnimation('popup')
 
   const domainEntries = useMemo(() => {
     const list = Object.values(domains)
@@ -71,14 +58,6 @@ export function DomainList({
     return Object.values(domains).sort((a, b) => b.seconds - a.seconds)
   }, [domains])
 
-  const colorByDomain = useMemo(() => {
-    const map = new Map<string, string>()
-    rankedByTime.forEach((item, index) => {
-      map.set(item.domain, CHART_COLORS[Math.min(index, CHART_COLORS.length - 1)])
-    })
-    return map
-  }, [rankedByTime])
-
   const { chartData, chartConfig } = useMemo(() => {
     const topFive = rankedByTime.slice(0, 5)
     const restSeconds = rankedByTime
@@ -89,7 +68,7 @@ export function DomainList({
       key: `slice-${index}`,
       label: item.domain,
       seconds: Math.max(0, item.seconds),
-      fill: CHART_COLORS[index],
+      fill: siteColor(item.domain),
     }))
 
     if (restSeconds > 0) {
@@ -97,7 +76,7 @@ export function DomainList({
         key: 'slice-other',
         label: 'Other',
         seconds: restSeconds,
-        fill: CHART_COLORS[5],
+        fill: OTHER_COLOR,
       })
     }
 
@@ -114,7 +93,7 @@ export function DomainList({
 
   if (domainEntries.length === 0) {
     return (
-      <section className="rounded-[var(--radius-xl)] bg-[var(--surface-container-low)] px-4 py-10 text-center">
+      <section className="rounded-[var(--radius-lg)] bg-[var(--surface-container-low)] px-4 py-10 text-center">
         <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-[var(--radius-full)] bg-[var(--surface-container-high)] text-[var(--on-surface-variant)]">
           <Public className="h-5 w-5 fill-current" aria-hidden="true" />
         </div>
@@ -131,11 +110,9 @@ export function DomainList({
   const denominator = Math.max(1, totalSeconds)
 
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, delay: 0.04, ease: 'easeOut' }}
-      className="rounded-[var(--radius-xl)] bg-[var(--surface-container-lowest)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+    <Rise order={1}>
+    <section
+      className="rounded-[var(--radius-lg)] bg-[var(--surface-container-low)] p-4"
       aria-label="Sites breakdown"
     >
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -175,7 +152,7 @@ export function DomainList({
                           {label}
                         </span>
                         <span className="tabular-nums font-medium text-[var(--on-surface)]">
-                          {formatDurationCompact(seconds)}
+                          {formatDuration(seconds)}
                         </span>
                       </div>
                     )
@@ -191,7 +168,8 @@ export function DomainList({
               outerRadius={66}
               paddingAngle={2}
               strokeWidth={0}
-              isAnimationActive={false}
+              isAnimationActive={animateChart}
+              animationDuration={400}
             >
               {chartData.map((entry) => (
                 <Cell key={entry.key} fill={entry.fill} />
@@ -213,7 +191,7 @@ export function DomainList({
       <ul className="space-y-2.5">
         {domainEntries.map((item) => {
           const share = Math.min(100, Math.round((item.seconds / denominator) * 100))
-          const color = colorByDomain.get(item.domain) ?? CHART_COLORS[5]
+          const color = siteColor(item.domain)
           const isActive = item.domain === activeDomain
 
           return (
@@ -229,11 +207,12 @@ export function DomainList({
                     {item.domain}
                   </span>
                   {isActive && (
-                    <span
-                      className="h-1.5 w-1.5 shrink-0 rounded-[var(--radius-full)] bg-[var(--tertiary)]"
-                      title="Currently active"
-                      aria-label="Currently active"
-                    />
+                    <Tip content="Currently active">
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-[var(--radius-full)] bg-[var(--tertiary)]"
+                        aria-label="Currently active"
+                      />
+                    </Tip>
                   )}
                 </div>
 
@@ -242,7 +221,7 @@ export function DomainList({
                     {share}%
                   </span>
                   <span className="min-w-[46px] text-right font-medium text-[var(--on-surface)]">
-                    {formatDurationCompact(item.seconds)}
+                    {formatDuration(item.seconds)}
                   </span>
                 </div>
               </div>
@@ -251,15 +230,16 @@ export function DomainList({
                 <motion.div
                   className="h-full rounded-[var(--radius-full)]"
                   style={{ backgroundColor: color }}
-                  initial={{ width: 0 }}
+                  initial={reduceMotion ? false : { width: 0 }}
                   animate={{ width: `${Math.max(item.seconds > 0 ? 2 : 0, share)}%` }}
-                  transition={{ duration: 0.35, ease: 'easeOut' }}
+                  transition={{ duration: reduceMotion ? 0 : 0.35, ease: 'easeOut' }}
                 />
               </div>
             </li>
           )
         })}
       </ul>
-    </motion.section>
+    </section>
+    </Rise>
   )
 }

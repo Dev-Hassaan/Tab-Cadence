@@ -1,6 +1,7 @@
 import { ArrowDownward } from '@material-symbols-svg/react/rounded/icons/arrow-downward'
 import { ArrowUpward } from '@material-symbols-svg/react/rounded/icons/arrow-upward'
-import { Block } from '@material-symbols-svg/react/rounded/icons/block'
+import { ChevronRight } from '@material-symbols-svg/react/rounded/icons/chevron-right'
+import { Search } from '@material-symbols-svg/react/rounded/icons/search'
 import { SearchOff } from '@material-symbols-svg/react/rounded/icons/search-off'
 import { UnfoldMore } from '@material-symbols-svg/react/rounded/icons/unfold-more'
 import {
@@ -13,8 +14,8 @@ import {
   useTable,
   type SortingState,
 } from '@tanstack/react-table'
-import { useMemo, useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { Fragment, useMemo, useState } from 'react'
+import { Input } from '@/components/ui/input'
 import {
   Card,
   CardContent,
@@ -31,30 +32,27 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import type { DomainStats } from '../../types/tracking'
+import { formatDuration } from '../../lib/format'
+import { siteColor } from '../../lib/siteColor'
+import type { SiteRow } from '../../lib/summary'
+import { ChangeBadge } from './ChangeBadge'
+import { ExcludeButton, SubdomainRow, withAverage } from './SubdomainRow'
+import { Tip } from '../../components/ui/tooltip'
 
 export interface DomainTableProps {
-  domains: DomainStats[]
+  sites: SiteRow[]
+  previousSites: SiteRow[]
   totalSeconds: number
-  searchQuery: string
+  group: boolean
+  onGroupChange: (group: boolean) => void
+  onSelectSite: (domain: string) => void
   onExcludeDomain: (domain: string) => void
   activeDomain?: string | null
 }
 
-interface DomainRow extends DomainStats {
+interface DomainRow extends SiteRow {
   avgSeconds: number
 }
-
-const NOISY_SUBDOMAIN_PREFIXES = [
-  'accounts.',
-  'auth.',
-  'login.',
-  'sso.',
-  'oauth.',
-  'signin.',
-  'cdn.',
-  'static.',
-]
 
 const tableConfig = tableFeatures({
   rowSortingFeature,
@@ -67,56 +65,52 @@ const tableConfig = tableFeatures({
 
 const columnHelper = createColumnHelper<typeof tableConfig, DomainRow>()
 
-function isNoisySubdomain(domain: string): boolean {
-  const normalized = domain.toLowerCase()
-  return NOISY_SUBDOMAIN_PREFIXES.some((prefix) => normalized.startsWith(prefix))
-}
-
-function formatDuration(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds))
-  const hours = Math.floor(safe / 3600)
-  const minutes = Math.floor((safe % 3600) / 60)
-  const seconds = safe % 60
-
-  if (hours > 0) return `${hours}h ${minutes}m`
-  if (minutes > 0) return `${minutes}m ${seconds}s`
-  return `${seconds}s`
-}
-
 export function DomainTable({
-  domains,
+  sites,
+  previousSites,
   totalSeconds,
-  searchQuery,
+  group,
+  onGroupChange,
+  onSelectSite,
   onExcludeDomain,
   activeDomain = null,
 }: DomainTableProps) {
-  const [hideNoisy, setHideNoisy] = useState(false)
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  const [searchQuery, setSearchQuery] = useState('')
   const [sorting, setSorting] = useState<SortingState>([
     { id: 'seconds', desc: true },
   ])
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
 
-  const { rows, hiddenNoisyCount } = useMemo(() => {
-    let noisyHidden = 0
-    const nextRows: DomainRow[] = []
+  const rows: DomainRow[] = useMemo(
+    () =>
+      sites
+        .filter(
+          (site) =>
+            site.domain.includes(normalizedQuery) ||
+            site.children.some((child) => child.domain.includes(normalizedQuery)),
+        )
+        .map((site) => ({ ...site, ...withAverage(site) })),
+    [sites, normalizedQuery],
+  )
 
-    for (const item of domains) {
-      if (normalizedQuery && !item.domain.toLowerCase().includes(normalizedQuery)) {
-        continue
-      }
-      if (hideNoisy && isNoisySubdomain(item.domain)) {
-        noisyHidden += 1
-        continue
-      }
-      nextRows.push({
-        ...item,
-        avgSeconds: item.visits > 0 ? Math.round(item.seconds / item.visits) : 0,
-      })
+  const previousSeconds = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const site of previousSites) {
+      for (const child of site.children) map.set(child.domain, child.seconds)
+      map.set(site.domain, site.seconds)
     }
+    return map
+  }, [previousSites])
+  const canCompare = previousSites.length > 0
 
-    return { rows: nextRows, hiddenNoisyCount: noisyHidden }
-  }, [domains, normalizedQuery, hideNoisy])
+  const toggle = (domain: string) =>
+    setExpanded((current) => {
+      const next = new Set(current)
+      if (!next.delete(domain)) next.add(domain)
+      return next
+    })
 
   const denominator = Math.max(1, totalSeconds)
 
@@ -128,18 +122,49 @@ export function DomainTable({
           sortFn: 'alphanumeric',
           cell: (info) => {
             const domain = info.getValue()
-            const isActive = activeDomain === domain
+            const { children } = info.row.original
+            const isOpen = expanded.has(domain)
+            const isActive =
+              activeDomain === domain || children.some((child) => child.domain === activeDomain)
             return (
               <div className="flex min-w-0 items-center gap-2">
-                <span className="max-w-[260px] truncate font-medium text-[var(--on-surface)]">
-                  {domain}
-                </span>
+                {children.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => toggle(domain)}
+                    aria-expanded={isOpen}
+                    aria-label={`${isOpen ? 'Hide' : 'Show'} subdomains of ${domain}`}
+                    className="-ml-1 cursor-pointer rounded-[var(--radius-full)] p-0.5 text-[var(--on-surface-variant)] hover:bg-[var(--surface-container-high)]"
+                  >
+                    <ChevronRight
+                      className={`size-4 fill-current transition-transform ${isOpen ? 'rotate-90' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ) : (
+                  <span className="-ml-1 w-5 shrink-0" />
+                )}
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-[var(--radius-full)]"
+                  style={{ backgroundColor: siteColor(domain) }}
+                  aria-hidden="true"
+                />
+                <Tip content={`See the trend for ${domain}`}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectSite(domain)}
+                    className="max-w-[140px] cursor-pointer truncate text-left font-medium text-[var(--on-surface)] hover:underline md:max-w-[260px]"
+                  >
+                    {domain}
+                  </button>
+                </Tip>
                 {isActive && (
-                  <span
-                    className="h-2 w-2 shrink-0 rounded-[var(--radius-full)] bg-[var(--tertiary)]"
-                    title="Currently active"
-                    aria-label="Currently active"
-                  />
+                  <Tip content="Currently active">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-[var(--radius-full)] bg-[var(--tertiary)]"
+                      aria-label="Currently active"
+                    />
+                  </Tip>
                 )}
               </div>
             )
@@ -153,12 +178,20 @@ export function DomainTable({
             const seconds = info.getValue()
             const share = Math.min(100, Math.round((seconds / denominator) * 100))
             return (
-              <div className="flex min-w-[168px] flex-col gap-1">
+              <div className="flex min-w-[96px] flex-col gap-1 md:min-w-[168px]">
                 <div className="tabular-nums flex items-center justify-between gap-3 text-xs">
                   <span className="font-medium text-[var(--on-surface)]">
                     {formatDuration(seconds)}
                   </span>
-                  <span className="text-[var(--on-surface-variant)]">{share}%</span>
+                  <span className="flex items-center gap-2 text-[var(--on-surface-variant)]">
+                    {canCompare && (
+                      <ChangeBadge
+                        seconds={seconds}
+                        previous={previousSeconds.get(info.row.original.domain) ?? 0}
+                      />
+                    )}
+                    {share}%
+                  </span>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-[var(--radius-full)] bg-[var(--surface-container-high)]">
                   <div
@@ -195,24 +228,13 @@ export function DomainTable({
           header: 'Exclude',
           enableSorting: false,
           cell: (info) => {
-            const domain = info.row.original.domain
             return (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => onExcludeDomain(domain)}
-                aria-label={`Exclude ${domain} from tracking`}
-                title={`Exclude ${domain} from future tracking`}
-                className="text-[var(--on-surface-variant)] hover:bg-[var(--error-container)] hover:text-[var(--on-error-container)]"
-              >
-                <Block className="size-4 fill-current" aria-hidden="true" />
-              </Button>
+              <ExcludeButton domain={info.row.original.domain} onExclude={onExcludeDomain} />
             )
           },
         }),
       ]),
-    [activeDomain, denominator, onExcludeDomain],
+    [activeDomain, denominator, expanded, onExcludeDomain, onSelectSite, canCompare, previousSeconds],
   )
 
   const table = useTable({
@@ -226,7 +248,7 @@ export function DomainTable({
   const visibleRows = table.getRowModel().rows
 
   return (
-    <Card className="bg-[var(--surface-container-low)] ring-0">
+    <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4 border-b border-[var(--outline-variant)]/50 pb-4">
         <div className="space-y-0.5">
           <CardTitle className="text-base font-semibold text-[var(--on-surface)]">
@@ -234,18 +256,34 @@ export function DomainTable({
           </CardTitle>
           <CardDescription className="text-xs text-[var(--on-surface-variant)]">
             {visibleRows.length} {visibleRows.length === 1 ? 'domain' : 'domains'} shown
-            {hiddenNoisyCount > 0 ? ` · ${hiddenNoisyCount} noisy hidden` : ''}
           </CardDescription>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4">
+        <div className="relative w-56">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 fill-current text-[var(--on-surface-variant)]"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Search domains..."
+            aria-label="Search tracked domains"
+            className="h-9 rounded-[var(--radius-full)] bg-[var(--surface-container-highest)] pl-8 text-sm text-[var(--on-surface)] placeholder:text-[var(--on-surface-variant)]"
+          />
         </div>
 
         <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[var(--on-surface-variant)] select-none">
           <Switch
-            checked={hideNoisy}
-            onCheckedChange={(checked) => setHideNoisy(Boolean(checked))}
-            aria-label="Hide noisy subdomains"
+            checked={group}
+            onCheckedChange={(checked) => onGroupChange(Boolean(checked))}
+            aria-label="Group subdomains"
           />
-          <span>Hide noisy subdomains</span>
+          <span>Group subdomains</span>
         </label>
+        </div>
       </CardHeader>
 
       <CardContent className="p-0">
@@ -258,9 +296,7 @@ export function DomainTable({
               No matching domains
             </p>
             <p className="mt-1 max-w-sm text-xs text-[var(--on-surface-variant)]">
-              {normalizedQuery
-                ? `No tracked domains match "${searchQuery.trim()}". Try clearing the search filter.`
-                : 'Turn off "Hide noisy subdomains" to view utility and sign-in domains.'}
+              {`No tracked domains match "${searchQuery.trim()}". Try clearing the search filter.`}
             </p>
           </div>
         ) : (
@@ -291,7 +327,7 @@ export function DomainTable({
                       <TableHead
                         key={header.id}
                         aria-sort={ariaSort}
-                        className={`h-11 px-4 text-xs font-medium text-[var(--on-surface-variant)] ${
+                        className={`h-11 px-2 md:px-4 ${header.id === 'avgSeconds' ? 'hidden md:table-cell' : ''} text-xs font-medium text-[var(--on-surface-variant)] ${
                           isRightAligned ? 'text-right' : 'text-left'
                         }`}
                       >
@@ -333,8 +369,8 @@ export function DomainTable({
 
             <TableBody>
               {visibleRows.map((row) => (
+                <Fragment key={row.id}>
                 <TableRow
-                  key={row.id}
                   className="border-[var(--outline-variant)]/40 hover:bg-[var(--surface-container)]"
                 >
                   {row.getAllCells().map((cell) => {
@@ -345,13 +381,28 @@ export function DomainTable({
                     return (
                       <TableCell
                         key={cell.id}
-                        className={`px-4 py-3 ${isRightAligned ? 'text-right' : 'text-left'}`}
+                        className={`px-2 py-3 md:px-4 ${cell.column.id === 'avgSeconds' ? 'hidden md:table-cell' : ''} ${isRightAligned ? 'text-right' : 'text-left'}`}
                       >
-                        <table.FlexRender cell={cell} />
+                        {/* Called, not mounted: a new cell component on each live tick would drop focus and clicks. */}
+                        {typeof cell.column.columnDef.cell === 'function'
+                          ? cell.column.columnDef.cell(cell.getContext())
+                          : null}
                       </TableCell>
                     )
                   })}
                 </TableRow>
+                {expanded.has(row.original.domain) &&
+                  row.original.children.map((child) => (
+                    <SubdomainRow
+                      key={child.domain}
+                      stats={withAverage(child)}
+                      total={denominator}
+                      previous={canCompare ? (previousSeconds.get(child.domain) ?? 0) : null}
+                      onSelect={onSelectSite}
+                      onExclude={onExcludeDomain}
+                    />
+                  ))}
+                </Fragment>
               ))}
             </TableBody>
           </Table>

@@ -1,118 +1,28 @@
 import { Public } from '@material-symbols-svg/react/rounded/icons/public'
-import { Search } from '@material-symbols-svg/react/rounded/icons/search'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { UseDashboardDataResult } from '../../hooks/useDashboardData'
-import type { DailyRecord, DomainStats } from '../../types/tracking'
+import { Rise } from '../../components/motion/Rise'
+import { useStorageStatus } from '../../hooks/useStorageStatus'
+import { buildPeriod, type CustomRange, type Timeframe } from '../../lib/period'
+import { useSessionLog } from '../../hooks/useSessionLog'
+import { secondsByTimeOfDay } from '../../lib/activity'
+import { getLocalDateKey } from '../../lib/format'
+import { overLimitSites } from '../../lib/rewards'
+import { summarize } from '../../lib/summary'
 import { ActivityHeatmap } from './ActivityHeatmap'
 import { DailyActivityChart } from './DailyActivityChart'
 import { DomainTable } from './DomainTable'
-import { KpiCards, type Timeframe } from './KpiCards'
+import { DetailPanel, type Detail } from './DetailPanel'
+import { KpiCards } from './KpiCards'
+import { PeriodPicker } from './PeriodPicker'
+import { Snackbar } from './Snackbar'
+import { SaveErrorNotice } from './StorageUsage'
 import { TopSitesDonut } from './TopSitesDonut'
 
 export interface OverviewPageProps {
   data: UseDashboardDataResult
-}
-
-const TIMEFRAME_DAYS: Record<Timeframe, number> = {
-  today: 1,
-  '7d': 7,
-  '30d': 30,
-}
-
-const TIMEFRAME_LABELS: Record<Timeframe, string> = {
-  today: 'Today',
-  '7d': '7 Days',
-  '30d': '30 Days',
-}
-
-function getLocalDateKey(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function getDateKeysRange(days: number, offsetDays = 0): string[] {
-  const keys: string[] = []
-  const now = new Date()
-  for (let i = 0; i < days; i += 1) {
-    const cursor = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() - offsetDays - i,
-    )
-    keys.push(getLocalDateKey(cursor))
-  }
-  return keys
-}
-
-function aggregateTimeframe(
-  dailyRecords: Record<string, DailyRecord>,
-  timeframe: Timeframe,
-) {
-  const dayCount = TIMEFRAME_DAYS[timeframe]
-  const currentKeys = getDateKeysRange(dayCount, 0)
-  const previousKeys = getDateKeysRange(dayCount, dayCount)
-
-  let totalSeconds = 0
-  let totalVisits = 0
-  const domainsMap: Record<string, DomainStats> = {}
-
-  for (const key of currentKeys) {
-    const record = dailyRecords[key]
-    if (!record) continue
-    totalSeconds += Math.max(0, record.totalSeconds)
-
-    for (const [domainKey, stats] of Object.entries(record.domains)) {
-      const existing = domainsMap[domainKey]
-      if (existing) {
-        existing.seconds += Math.max(0, stats.seconds)
-        existing.visits += Math.max(0, stats.visits)
-        existing.lastVisited = Math.max(existing.lastVisited, stats.lastVisited)
-      } else {
-        domainsMap[domainKey] = {
-          domain: stats.domain || domainKey,
-          seconds: Math.max(0, stats.seconds),
-          visits: Math.max(0, stats.visits),
-          lastVisited: stats.lastVisited,
-        }
-      }
-      totalVisits += Math.max(0, stats.visits)
-    }
-  }
-
-  let previousTotalSeconds = 0
-  for (const key of previousKeys) {
-    const record = dailyRecords[key]
-    if (record) {
-      previousTotalSeconds += Math.max(0, record.totalSeconds)
-    }
-  }
-
-  const domainsList = Object.values(domainsMap).sort(
-    (a, b) => b.seconds - a.seconds,
-  )
-  const top = domainsList[0] ?? null
-  const topDomain = top ? { domain: top.domain, seconds: top.seconds } : null
-
-  return {
-    totalSeconds,
-    previousTotalSeconds,
-    domainsMap,
-    domainsList,
-    topDomain,
-    totalVisits,
-  }
 }
 
 function OverviewSkeleton() {
@@ -123,11 +33,10 @@ function OverviewSkeleton() {
         <Skeleton className="h-[116px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)]" />
         <Skeleton className="h-[116px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)]" />
       </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Skeleton className="h-[280px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)] lg:col-span-2" />
+      <div className="flex flex-col gap-6">
+        <Skeleton className="h-[280px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)]" />
         <Skeleton className="h-[280px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)]" />
       </div>
-      <Skeleton className="h-[188px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)]" />
       <Skeleton className="h-[260px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)]" />
     </div>
   )
@@ -135,28 +44,48 @@ function OverviewSkeleton() {
 
 export function OverviewPage({ data }: OverviewPageProps) {
   const [timeframe, setTimeframe] = useState<Timeframe>('7d')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [excludeNotice, setExcludeNotice] = useState<string | null>(null)
+  const [custom, setCustom] = useState<CustomRange>({ from: '', to: '' })
+  const [group, setGroup] = useState(true)
+  const [detail, setDetail] = useState<Detail | null>(null)
+  const [notice, setNotice] = useState<{ message: string; undo?: string } | null>(null)
+  const closeNotice = useCallback(() => setNotice(null), [])
+  const { saveError } = useStorageStatus(null)
 
-  useEffect(() => {
-    if (!excludeNotice) return
-    const timer = window.setTimeout(() => setExcludeNotice(null), 3500)
-    return () => window.clearTimeout(timer)
-  }, [excludeNotice])
-
+  const period = buildPeriod(timeframe, custom)
+  const { keys, previousKeys } = period
+  // `period.key` stands for the dates, which are rebuilt on every render.
   const summary = useMemo(
-    () => aggregateTimeframe(data.dailyRecords, timeframe),
-    [data.dailyRecords, timeframe],
+    () => summarize(data.dailyRecords, keys, group),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data.dailyRecords, period.key, group],
   )
+  const previous = useMemo(
+    () => summarize(data.dailyRecords, previousKeys, group),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data.dailyRecords, period.key, group],
+  )
+  const top = summary.sites[0]
+  const selectDay = useCallback((dateKey: string) => setDetail({ type: 'day', dateKey }), [])
+  const selectSite = useCallback((domain: string) => setDetail({ type: 'site', domain }), [])
 
+  const { log } = useSessionLog(data.isPreviewMode, data.dailyRecords)
+  // Compare today with yesterday up to the same time, when the log allows it.
+  const yesterday = timeframe === 'today' ? log[previousKeys[0]] : undefined
+  const { rewardsEnabled, dailyBudgetMinutes } = data.settings
+  const todayRecord = data.dailyRecords[getLocalDateKey()]
+  const overLimit = rewardsEnabled ? overLimitSites(todayRecord, data.settings) : []
+  const goal =
+    rewardsEnabled && dailyBudgetMinutes !== null
+      ? { seconds: todayRecord?.totalSeconds ?? 0, budgetSeconds: dailyBudgetMinutes * 60 }
+      : undefined
   const hasAnyHistory = Object.keys(data.dailyRecords).length > 0
-  const hasTimeframeData = summary.totalSeconds > 0 && summary.domainsList.length > 0
+  const hasTimeframeData = summary.totalSeconds > 0 && summary.sites.length > 0
 
   const handleExcludeDomain = (domain: string) => {
     const normalized = domain.trim().toLowerCase()
     if (!normalized) return
     if (data.settings.excludedDomains.includes(normalized)) {
-      setExcludeNotice(`${normalized} is already excluded from tracking.`)
+      setNotice({ message: `${normalized} is already excluded from tracking.` })
       return
     }
     void data
@@ -165,9 +94,16 @@ export function OverviewPage({ data }: OverviewPageProps) {
       })
       .then((result) => {
         if (result.ok) {
-          setExcludeNotice(`Excluded ${normalized} from future tracking.`)
+          setNotice({ message: `Excluded ${normalized} from future tracking.`, undo: normalized })
         }
       })
+  }
+
+  const handleUndoExclude = (domain: string) => {
+    setNotice(null)
+    void data.updateSettings({
+      excludedDomains: data.settings.excludedDomains.filter((item) => item !== domain),
+    })
   }
 
   return (
@@ -194,53 +130,15 @@ export function OverviewPage({ data }: OverviewPageProps) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-full sm:w-64">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 fill-current text-[var(--on-surface-variant)]"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search domains..."
-              aria-label="Search tracked domains"
-              className="h-9 rounded-[var(--radius-full)] bg-[var(--surface-container-low)] pl-8 text-sm text-[var(--on-surface)] placeholder:text-[var(--on-surface-variant)]"
-            />
-          </div>
-
-          <Select
-            value={timeframe}
-            onValueChange={(value) => {
-              if (value === 'today' || value === '7d' || value === '30d') {
-                setTimeframe(value)
-              }
-            }}
-          >
-            <SelectTrigger
-              aria-label="Select timeframe"
-              className="h-9 min-w-[116px] rounded-[var(--radius-full)] bg-[var(--surface-container-low)] px-3.5 text-sm font-medium text-[var(--on-surface)]"
-            >
-              <SelectValue>{TIMEFRAME_LABELS[timeframe]}</SelectValue>
-            </SelectTrigger>
-            <SelectContent align="end">
-              <SelectItem value="today">Today</SelectItem>
-              <SelectItem value="7d">7 Days</SelectItem>
-              <SelectItem value="30d">30 Days</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        <PeriodPicker
+          timeframe={timeframe}
+          custom={custom}
+          onTimeframeChange={setTimeframe}
+          onCustomChange={setCustom}
+        />
       </header>
 
-      {excludeNotice && (
-        <div
-          role="status"
-          className="rounded-[var(--radius-md)] bg-[var(--secondary-container)] px-4 py-2 text-xs font-medium text-[var(--on-secondary-container)]"
-        >
-          {excludeNotice}
-        </div>
-      )}
+      {saveError && <SaveErrorNotice message={saveError} />}
 
       {data.isLoading ? (
         <OverviewSkeleton />
@@ -248,21 +146,33 @@ export function OverviewPage({ data }: OverviewPageProps) {
         <>
           <KpiCards
             totalSeconds={summary.totalSeconds}
-            previousTotalSeconds={summary.previousTotalSeconds}
-            topDomain={summary.topDomain}
+            previousTotalSeconds={
+              yesterday
+                ? secondsByTimeOfDay(yesterday, previousKeys[0], data.now)
+                : previous.totalSeconds
+            }
+            listeningSeconds={summary.listeningSeconds}
+            topDomain={top ? { domain: top.domain, seconds: top.seconds } : null}
             totalVisits={summary.totalVisits}
-            timeframe={timeframe}
+            period={yesterday ? { ...period, compareLabel: 'vs yesterday by now' } : period}
+            goal={goal}
           />
 
+          {overLimit.length > 0 && (
+            <p className="text-sm font-medium text-[var(--error)]">
+              Over limit today: {overLimit.join(', ')}
+            </p>
+          )}
+
           {(!hasAnyHistory || !hasTimeframeData) && (
-            <Card className="bg-[var(--surface-container-low)] ring-0">
+            <Card>
               <CardContent className="flex flex-col items-center justify-center px-6 py-10 text-center">
                 <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[var(--radius-full)] bg-[var(--surface-container-high)] text-[var(--on-surface-variant)]">
                   <Public className="size-6 fill-current" aria-hidden="true" />
                 </div>
                 <h2 className="text-base font-semibold text-[var(--on-surface)]">
                   {hasAnyHistory
-                    ? `No activity recorded in ${TIMEFRAME_LABELS[timeframe]}`
+                    ? `No activity recorded in ${period.label}`
                     : 'No browsing activity tracked yet'}
                 </h2>
                 <p className="mt-1 max-w-md text-sm text-[var(--on-surface-variant)]">
@@ -274,32 +184,61 @@ export function OverviewPage({ data }: OverviewPageProps) {
             </Card>
           )}
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="lg:col-span-2">
+          <Rise order={3} className="flex flex-col gap-6">
+            <div className="lift grid">
               <DailyActivityChart
                 dailyRecords={data.dailyRecords}
-                timeframe={timeframe}
+                period={period}
+                onSelectDay={selectDay}
               />
             </div>
-            <TopSitesDonut
-              domains={summary.domainsMap}
-              totalSeconds={summary.totalSeconds}
-              timeframe={timeframe}
-            />
-          </div>
+            <div className="lift grid">
+              <TopSitesDonut
+                sites={summary.sites}
+                totalSeconds={summary.totalSeconds}
+                periodKey={period.key}
+                onSelectSite={selectSite}
+              />
+            </div>
+          </Rise>
 
-          <ActivityHeatmap dailyRecords={data.dailyRecords} />
+          <Rise order={4} className="lift">
+            <ActivityHeatmap dailyRecords={data.dailyRecords} onSelectDay={selectDay} />
+          </Rise>
 
           {hasTimeframeData && (
+            <Rise order={5}>
             <DomainTable
-              domains={summary.domainsList}
+              sites={summary.sites}
+              previousSites={previous.sites}
               totalSeconds={summary.totalSeconds}
-              searchQuery={searchQuery}
+              group={group}
+              onGroupChange={setGroup}
+              onSelectSite={selectSite}
               onExcludeDomain={handleExcludeDomain}
               activeDomain={data.activeDomain}
             />
+            </Rise>
           )}
         </>
+      )}
+
+      <DetailPanel
+        detail={detail}
+        dailyRecords={data.dailyRecords}
+        period={period}
+        group={group}
+        onSelect={setDetail}
+        onClose={() => setDetail(null)}
+      />
+
+      {notice && (
+        <Snackbar
+          message={notice.message}
+          actionLabel={notice.undo ? 'Undo' : undefined}
+          onAction={() => notice.undo && handleUndoExclude(notice.undo)}
+          onClose={closeNotice}
+        />
       )}
     </section>
   )
