@@ -158,6 +158,9 @@ export function createMockDashboardData(): MockDashboardData {
       retentionDays: null,
       trackWatching: true,
       trackListening: true,
+      dailyBudgetMinutes: 240,
+      siteLimits: { 'youtube.com': 30 },
+      rewardsEnabled: true,
     },
     theme: 'system',
   }

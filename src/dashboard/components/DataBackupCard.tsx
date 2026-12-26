@@ -36,7 +36,7 @@ import {
 import type { UseDashboardDataResult } from '../../hooks/useDashboardData'
 import { useStorageStatus } from '../../hooks/useStorageStatus'
 import { readSessionLog } from '../../lib/sessionLog'
-import type { DailyRecord, SessionLog, TrackingSettings } from '../../types/tracking'
+import type { BadgeLog, DailyRecord, SessionLog, TrackingSettings } from '../../types/tracking'
 import { getLocalDateKey } from '../../lib/format'
 import { StorageUsage } from './StorageUsage'
 
@@ -82,6 +82,7 @@ export function DataBackupCard({ data }: DataBackupCardProps) {
       exportedAt: new Date().toISOString(),
       version: 2,
       dailyRecords: rawDailyRecords,
+      badges: data.badges,
       sessions: data.isPreviewMode ? {} : await readSessionLog(),
       settings,
     }
@@ -123,6 +124,7 @@ export function DataBackupCard({ data }: DataBackupCardProps) {
         parsed.dailyRecords as Record<string, DailyRecord>,
         nextSettings,
         parsed.sessions as SessionLog | undefined,
+        parsed.badges as BadgeLog | undefined,
       )
       if (!result.ok) {
         setBackupFeedback({

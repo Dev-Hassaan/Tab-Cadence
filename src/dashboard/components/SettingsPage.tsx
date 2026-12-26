@@ -25,6 +25,7 @@ import { Switch } from '@/components/ui/switch'
 import type { UseDashboardDataResult } from '../../hooks/useDashboardData'
 import type { ThemePreference, TrackingSettings } from '../../types/tracking'
 import { DataBackupCard } from './DataBackupCard'
+import { GoalsCard } from './GoalsCard'
 
 export interface SettingsPageProps {
   data: UseDashboardDataResult
@@ -308,6 +309,10 @@ export function SettingsPage({ data }: SettingsPageProps) {
       </Rise>
 
       <Rise order={3}>
+        <GoalsCard data={data} />
+      </Rise>
+
+      <Rise order={4}>
         <DataBackupCard data={data} />
       </Rise>
     </section>

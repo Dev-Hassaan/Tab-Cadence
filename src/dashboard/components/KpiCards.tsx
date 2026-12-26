@@ -8,6 +8,7 @@ import { CountUp } from '../../components/motion/CountUp'
 import { Rise } from '../../components/motion/Rise'
 import { Card, CardContent } from '../../components/ui/card'
 import { formatDuration } from '../../lib/format'
+import { GoalRing } from './GoalRing'
 
 export type Timeframe = 'today' | '7d' | '30d'
 
@@ -17,6 +18,8 @@ export interface KpiCardsProps {
   topDomain: { domain: string; seconds: number } | null
   totalVisits: number
   timeframe: Timeframe
+  /** Today against the daily budget, when rewards are on and a budget is set. */
+  goal?: { seconds: number; budgetSeconds: number }
 }
 
 function getPreviousPeriodLabel(timeframe: Timeframe): string {
@@ -31,6 +34,7 @@ export function KpiCards({
   topDomain,
   totalVisits,
   timeframe,
+  goal,
 }: KpiCardsProps) {
   const hasPrevious = previousTotalSeconds > 0
   const deltaPct = hasPrevious
@@ -117,6 +121,8 @@ export function KpiCards({
             <Timer className="h-4 w-4 shrink-0 fill-current" aria-hidden="true" />
           </div>
 
+          <div className="flex items-end justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-3">
           <div className="tabular-nums text-3xl leading-none font-semibold tracking-tight text-[var(--on-surface)]">
             <CountUp
               value={safeVisits}
@@ -132,6 +138,9 @@ export function KpiCards({
             {safeVisits > 0
               ? `Avg ${formatDuration(avgSecondsPerVisit)} per visit`
               : 'No visits recorded yet'}
+          </div>
+            </div>
+            {goal && <GoalRing {...goal} />}
           </div>
         </CardContent>
       </Card>

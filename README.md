@@ -28,6 +28,12 @@ Everything stays on your computer inside Chrome's local storage (`chrome.storage
 - **Sortable Domain Table:** Has its own search box, and lets you sort by **Domain**, **Time** (with progress bar), **Visits**, or **Avg / Visit**, hide noisy subdomains (like `accounts.google.com` or `auth.github.com`), and exclude any site in one click, with **Undo**.
 - **Consistent and calm:** Each site keeps the same color everywhere. Cards rise in, numbers count up and charts grow when you open a page or change the period, never on the live timer. **Reduce Motion** turns this off.
 
+### Goals, Streaks & Badges
+- **Daily budget and site limits:** Set in Settings. A ring on the third summary card fills as today's budget is used and turns red when over.
+- **Streak:** Days in a row within budget, counted once a day has ended. Days with no data are skipped: they neither add to a streak nor break it.
+- **Badges and records:** First week, 7 and 30-day streaks, Quiet weekend, Under budget all week, plus your lowest day, best week and longest streak. A new badge gets one short celebration (skipped with Reduce Motion). Badges are worked out from your existing history.
+- **Off switch:** Turn **Rewards** off to hide all of it.
+
 ### Settings & Local Backups (`#/settings`)
 - **Tracking & Idle:** Turn **Pause All Tracking**, **Count Watching**, and **Track Listening** on/off anytime and pick an **Idle Timeout** (`30s`, `60s`, `2m`, or `5m`). Changes take effect immediately without reloading the extension.
 - **Excluded Domains:** Paste any URL or domain name (cleaned automatically to a lowercase hostname without `www.`) to add it to your ignore list. Remove entries anytime using the chip `×` button. Excluding a domain ignores both that site and its subdomains.
@@ -149,6 +155,13 @@ src/hooks/useDashboardData.ts      ← Dashboard hook (1s live timer + message h
 | `src/background/backup.ts` | Background-only JSON import validation and idempotent record merging |
 | `src/hooks/useLiveStats.ts` | Read-only popup storage subscriber with 1s live tick and theme preference support |
 | `src/hooks/useDashboardData.ts` | Read-only dashboard storage subscriber with 1s live tick, system/light/dark theme resolver, and runtime message helpers |
+| `src/background/goals.ts` | Stores unlocked badges, keeping the first date |
+| `src/lib/rewards.ts` | Streaks, badges and records from daily totals |
+| `src/hooks/useRewards.ts` | Records newly unlocked badges once |
+| `src/dashboard/components/RewardsStrip.tsx` | Streak and next badge under the summary cards |
+| `src/dashboard/components/BadgesDialog.tsx` | Badge and record list |
+| `src/dashboard/components/GoalRing.tsx`, `Celebration.tsx` | Budget ring and confetti burst |
+| `src/dashboard/components/GoalsCard.tsx` | Budget, site limits and rewards switch in Settings |
 | `src/components/motion/` | `Rise` (card entrance) and `CountUp` (numbers) |
 | `src/lib/format.ts` | Shared durations, dates, and chart axis steps |
 | `src/lib/siteColor.ts` | One fixed color per site name |
@@ -216,8 +229,12 @@ Daily buckets are keyed by local-timezone `YYYY-MM-DD` strings so browsing near 
     "isTrackingPaused": false,
     "retentionDays": null,
     "trackWatching": true,
-    "trackListening": true
+    "trackListening": true,
+    "dailyBudgetMinutes": 240,
+    "siteLimits": { "youtube.com": 30 },
+    "rewardsEnabled": true
   },
+  "badges": { "first-week": "2026-12-07" },
   "listeningSession": null,
   "lastVisit": { "domain": "github.com", "endedAt": 1797863700000 },
   "sessions:2026-12-21": [
@@ -234,6 +251,7 @@ All UI writes go through messages handled inside the service worker's serialized
 - `{ type: "SET_THEME", theme: "system" | "light" | "dark" }` → `{ ok: boolean, theme?: ThemePreference, error?: string }`
 - `{ type: "UPDATE_SETTINGS", settings: Partial<TrackingSettings> }` → `{ ok: boolean, settings?: TrackingSettings, error?: string }`
 - `{ type: "IMPORT_DATA", dailyRecords: Record<string, DailyRecord>, settings?: Partial<TrackingSettings> }` → `{ ok: boolean, importedDays?: number, error?: string }`
+- `{ type: "SAVE_BADGES", badges }` → `{ ok: boolean, badges? }`
 - `{ type: "CLEAR_HISTORY" }` → `{ ok: boolean, error?: string }`
 
 ### Debugging & Reloading Tips

@@ -79,7 +79,14 @@ export interface TrackingSettings {
   trackWatching: boolean
   /** Record sound from tabs that are not in view. */
   trackListening: boolean
+  dailyBudgetMinutes: number | null
+  /** Daily minutes per site, subdomains included. */
+  siteLimits: Record<string, number>
+  rewardsEnabled: boolean
 }
+
+/** Badge id to the day it was earned. */
+export type BadgeLog = Record<string, string>
 
 export interface StorageSchema {
   dailyRecords: Record<string, DailyRecord>
@@ -104,5 +111,7 @@ export type RuntimeMessage =
       dailyRecords: Record<string, DailyRecord>
       settings?: Partial<TrackingSettings>
       sessions?: SessionLog
+      badges?: BadgeLog
     }
+  | { type: 'SAVE_BADGES'; badges: BadgeLog }
   | { type: 'CLEAR_HISTORY' }

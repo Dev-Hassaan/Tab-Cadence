@@ -20,6 +20,9 @@ export const DEFAULT_SETTINGS: TrackingSettings = {
   retentionDays: null,
   trackWatching: true,
   trackListening: true,
+  dailyBudgetMinutes: null,
+  siteLimits: {},
+  rewardsEnabled: true,
 }
 
 export const EMPTY_SESSION: ActiveSession = {
@@ -90,6 +93,10 @@ export function normalizeThemePreference(value: unknown): ThemePreference | unde
   return undefined
 }
 
+function isMinutes(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 1440
+}
+
 export function sanitizeSettings(
   input: unknown,
   base: TrackingSettings = DEFAULT_SETTINGS,
@@ -101,6 +108,9 @@ export function sanitizeSettings(
     retentionDays: base.retentionDays,
     trackWatching: base.trackWatching,
     trackListening: base.trackListening,
+    dailyBudgetMinutes: base.dailyBudgetMinutes,
+    siteLimits: { ...base.siteLimits },
+    rewardsEnabled: base.rewardsEnabled,
   }
 
   if (!isPlainObject(input)) {
@@ -138,6 +148,22 @@ export function sanitizeSettings(
 
   if (typeof input.trackListening === 'boolean') {
     next.trackListening = input.trackListening
+  }
+
+  if (typeof input.rewardsEnabled === 'boolean') {
+    next.rewardsEnabled = input.rewardsEnabled
+  }
+
+  if (input.dailyBudgetMinutes === null || isMinutes(input.dailyBudgetMinutes)) {
+    next.dailyBudgetMinutes = input.dailyBudgetMinutes
+  }
+
+  if (isPlainObject(input.siteLimits)) {
+    next.siteLimits = {}
+    for (const [site, minutes] of Object.entries(input.siteLimits)) {
+      const domain = normalizeDomain(site)
+      if (domain && isMinutes(minutes)) next.siteLimits[domain] = minutes
+    }
   }
 
   return next

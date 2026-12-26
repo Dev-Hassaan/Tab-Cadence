@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createMockDashboardData } from '../data/mockStats'
 import type {
   ActiveSession,
+  BadgeLog,
   DailyRecord,
   SessionLog,
   ThemeMode,
@@ -18,6 +19,9 @@ const DEFAULT_SETTINGS: TrackingSettings = {
   retentionDays: null,
   trackWatching: true,
   trackListening: true,
+  dailyBudgetMinutes: null,
+  siteLimits: {},
+  rewardsEnabled: true,
 }
 
 const EMPTY_SESSION: ActiveSession = {
@@ -95,7 +99,10 @@ export interface UseDashboardDataResult {
     dailyRecords: Record<string, DailyRecord>,
     settings?: Partial<TrackingSettings>,
     sessions?: SessionLog,
+    badges?: BadgeLog,
   ) => Promise<ImportDataResult>
+  badges: BadgeLog
+  saveBadges: (badges: BadgeLog) => Promise<void>
   clearHistory: () => Promise<SimpleActionResult>
   setTheme: (theme: ThemePreference) => Promise<SimpleActionResult>
 }
@@ -119,6 +126,7 @@ export function useDashboardData(): UseDashboardDataResult {
   const [themePreference, setThemePreference] = useState<ThemePreference>(
     () => initialMock?.theme ?? 'system',
   )
+  const [badges, setBadges] = useState<BadgeLog>({})
   const [systemTheme, setSystemTheme] = useState<ThemeMode>(getSystemTheme)
 
   const resolvedTheme: ThemeMode =
@@ -158,11 +166,13 @@ export function useDashboardData(): UseDashboardDataResult {
           'activeSession',
           'theme',
           'settings',
+          'badges',
         ])
         if (cancelled) return
 
         setRawDailyRecords((raw.dailyRecords as Record<string, DailyRecord> | undefined) ?? {})
         setActiveSession((raw.activeSession as ActiveSession | undefined) ?? EMPTY_SESSION)
+        setBadges((raw.badges as BadgeLog | undefined) ?? {})
         if (raw.settings && typeof raw.settings === 'object') {
           setSettings({
             ...DEFAULT_SETTINGS,
@@ -191,6 +201,9 @@ export function useDashboardData(): UseDashboardDataResult {
         setRawDailyRecords(
           (changes.dailyRecords.newValue as Record<string, DailyRecord> | undefined) ?? {},
         )
+      }
+      if (changes.badges) {
+        setBadges((changes.badges.newValue as BadgeLog | undefined) ?? {})
       }
       if (changes.activeSession) {
         setActiveSession(
@@ -307,6 +320,7 @@ export function useDashboardData(): UseDashboardDataResult {
       incomingRecords: Record<string, DailyRecord>,
       incomingSettings?: Partial<TrackingSettings>,
       incomingSessions?: SessionLog,
+      incomingBadges?: BadgeLog,
     ): Promise<ImportDataResult> => {
       if (isPreviewMode) {
         setRawDailyRecords((prev) => ({ ...prev, ...incomingRecords }))
@@ -321,6 +335,7 @@ export function useDashboardData(): UseDashboardDataResult {
         dailyRecords: incomingRecords,
         settings: incomingSettings,
         sessions: incomingSessions,
+        badges: incomingBadges,
       })) as ImportDataResult | undefined
 
       return response ?? { ok: false, error: 'No response from background worker.' }
@@ -331,6 +346,7 @@ export function useDashboardData(): UseDashboardDataResult {
   const clearHistory = useCallback(async (): Promise<SimpleActionResult> => {
     if (isPreviewMode) {
       setRawDailyRecords({})
+      setBadges({})
       setActiveSession(EMPTY_SESSION)
       return { ok: true }
     }
@@ -341,6 +357,14 @@ export function useDashboardData(): UseDashboardDataResult {
 
     return response ?? { ok: false, error: 'No response from background worker.' }
   }, [isPreviewMode])
+
+  const saveBadges = useCallback(
+    async (earned: BadgeLog) => {
+      setBadges((prev) => ({ ...earned, ...prev }))
+      if (!isPreviewMode) await chrome.runtime.sendMessage({ type: 'SAVE_BADGES', badges: earned })
+    },
+    [isPreviewMode],
+  )
 
   const setTheme = useCallback(
     async (nextTheme: ThemePreference): Promise<SimpleActionResult> => {
@@ -371,6 +395,8 @@ export function useDashboardData(): UseDashboardDataResult {
     updateSettings,
     importData,
     clearHistory,
+    badges,
+    saveBadges,
     setTheme,
   }
 }

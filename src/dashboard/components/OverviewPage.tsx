@@ -13,8 +13,12 @@ import type { UseDashboardDataResult } from '../../hooks/useDashboardData'
 import { Rise } from '../../components/motion/Rise'
 import { useStorageStatus } from '../../hooks/useStorageStatus'
 import { recentDateKeys } from '../../lib/format'
+import { useRewards } from '../../hooks/useRewards'
+import { overLimitSites } from '../../lib/rewards'
 import { summarize } from '../../lib/summary'
 import { ActivityHeatmap } from './ActivityHeatmap'
+import { Celebration } from './Celebration'
+import { RewardsStrip } from './RewardsStrip'
 import { DailyActivityChart } from './DailyActivityChart'
 import { DomainTable } from './DomainTable'
 import { KpiCards, type Timeframe } from './KpiCards'
@@ -72,6 +76,19 @@ export function OverviewPage({ data }: OverviewPageProps) {
     [data.dailyRecords, dayCount],
   )
   const top = summary.domainsList[0]
+
+  const rewards = useRewards(data)
+  const { rewardsEnabled, dailyBudgetMinutes } = data.settings
+  const todayRecord = data.dailyRecords[rewards.todayKey]
+  const goal =
+    rewardsEnabled && dailyBudgetMinutes !== null
+      ? { seconds: todayRecord?.totalSeconds ?? 0, budgetSeconds: dailyBudgetMinutes * 60 }
+      : undefined
+  const unlockedNames = rewards.badges
+    .filter((badge) => rewards.justUnlocked.includes(badge.id))
+    .map((badge) => badge.name)
+  const { clearJustUnlocked } = rewards
+  const closeUnlockNotice = useCallback(() => clearJustUnlocked([]), [clearJustUnlocked])
 
   const hasAnyHistory = Object.keys(data.dailyRecords).length > 0
   const hasTimeframeData = summary.totalSeconds > 0 && summary.domainsList.length > 0
@@ -161,7 +178,18 @@ export function OverviewPage({ data }: OverviewPageProps) {
             topDomain={top ? { domain: top.domain, seconds: top.seconds } : null}
             totalVisits={summary.totalVisits}
             timeframe={timeframe}
+            goal={goal}
           />
+
+          {rewardsEnabled && (
+            <Rise order={3}>
+              <RewardsStrip
+                rewards={rewards}
+                hasBudget={dailyBudgetMinutes !== null}
+                overLimit={overLimitSites(todayRecord, data.settings)}
+              />
+            </Rise>
+          )}
 
           {(!hasAnyHistory || !hasTimeframeData) && (
             <Card>
@@ -213,6 +241,16 @@ export function OverviewPage({ data }: OverviewPageProps) {
             />
             </Rise>
           )}
+        </>
+      )}
+
+      {rewardsEnabled && unlockedNames.length > 0 && (
+        <>
+          <Celebration />
+          <Snackbar
+            message={`Badge unlocked: ${unlockedNames.join(', ')}`}
+            onClose={closeUnlockNotice}
+          />
         </>
       )}
 

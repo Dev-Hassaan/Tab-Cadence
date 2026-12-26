@@ -13,6 +13,7 @@ import {
   writeStorage,
 } from './storage'
 import { getLocalDateKey } from './time'
+import { mergeBadges } from './goals'
 import { mergeSessions, validateImportSessions } from './backupSessions'
 import { applyRetention, enqueue, startFresh, syncTracking, watchPopup } from './tracker'
 
@@ -160,10 +161,18 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
       // Sessions go first: they are only additions, and re-importing skips repeats.
       await mergeSessions(log.sessions)
       await writeStorage(storage, settingsUpdated)
+      if (message.badges) await mergeBadges(message.badges)
       return { ok: true, importedDays: validation.importedDays }
     })
       .then((result) => sendResponse(result))
       .catch(() => sendResponse({ ok: false, error: 'Failed to import data.' }))
+    return true
+  }
+
+  if (message.type === 'SAVE_BADGES') {
+    enqueue(async () => ({ ok: true, badges: await mergeBadges(message.badges) }))
+      .then((result) => sendResponse(result))
+      .catch(() => sendResponse({ ok: false }))
     return true
   }
 
@@ -175,6 +184,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
         activeSession: { ...EMPTY_SESSION },
         listeningSession: null,
         lastVisit: null,
+        badges: {},
       })
       return { ok: true }
     })

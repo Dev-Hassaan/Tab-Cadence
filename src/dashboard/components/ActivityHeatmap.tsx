@@ -239,6 +239,21 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
     if (scroller) scroller.scrollLeft = scroller.scrollWidth
   }, [range])
 
+  // The floating label above the square under the pointer or keyboard focus.
+  const [tooltip, setTooltip] = useState<{ x: number; y: number } | null>(null)
+  const showCell = (cell: HeatmapCell, square: HTMLElement) => {
+    const area = scrollerRef.current?.parentElement?.getBoundingClientRect()
+    if (!area) return
+    const box = square.getBoundingClientRect()
+    const x = box.left + box.width / 2 - area.left
+    setTooltip({ x: Math.min(Math.max(x, 96), area.width - 96), y: box.top - area.top })
+    setActiveCell(cell)
+  }
+  const hideCell = () => {
+    setTooltip(null)
+    setActiveCell(null)
+  }
+
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = ARROW_STEPS[event.key]
     if (!step) return
@@ -281,7 +296,7 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
             onValueChange={(value) => {
               if (value) {
                 setRange(value)
-                setActiveCell(null)
+                hideCell()
               }
             }}
           >
@@ -303,7 +318,20 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
       </CardHeader>
 
       <CardContent className="flex flex-col gap-3">
-        <div ref={scrollerRef} className="w-full overflow-x-auto pb-1">
+        <div className="relative">
+        {tooltip && activeCell && (
+          <div
+            role="tooltip"
+            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+6px)] rounded-[var(--radius-sm)] border border-[var(--outline-variant)]/50 bg-[var(--surface-container-lowest)] px-2.5 py-1.5 text-xs whitespace-nowrap shadow-lg"
+            style={{ left: tooltip.x, top: tooltip.y }}
+          >
+            <p className="text-[var(--on-surface-variant)]">{activeCell.formattedDate}</p>
+            <p className="font-medium tabular-nums text-[var(--on-surface)]">
+              {describeTime(activeCell.seconds)}
+            </p>
+          </div>
+        )}
+        <div ref={scrollerRef} className="w-full overflow-x-auto px-1 pt-0.5 pb-1" onScroll={hideCell}>
           <motion.div
             key={range}
             initial={reduceMotion ? false : { opacity: 0.35 }}
@@ -352,7 +380,7 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
               role="group"
               aria-label={`Browsing activity heatmap for ${selectedLabel}. Use arrow keys to move between days.`}
               onKeyDown={handleKeyDown}
-              onMouseLeave={() => setActiveCell(null)}
+              onMouseLeave={hideCell}
             >
               {cells.map((cell, index) => {
                 if (!cell.inRange) {
@@ -374,14 +402,13 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
                     type="button"
                     data-date={cell.dateKey}
                     tabIndex={cell.dateKey === tabStop ? 0 : -1}
-                    title={label}
                     aria-label={label}
-                    onMouseEnter={() => setActiveCell(cell)}
-                    onFocus={() => {
-                      setActiveCell(cell)
+                    onMouseEnter={(event) => showCell(cell, event.currentTarget)}
+                    onFocus={(event) => {
+                      showCell(cell, event.currentTarget)
                       setFocusKey(cell.dateKey)
                     }}
-                    onBlur={() => setActiveCell(null)}
+                    onBlur={hideCell}
                     className={`aspect-square w-full cursor-pointer transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)] ${cellRadiusClass} ${
                       isSelected ? 'scale-110 ring-1 ring-[var(--on-surface)]/40' : ''
                     }`}
@@ -397,6 +424,7 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
               })}
             </div>
           </motion.div>
+        </div>
         </div>
 
         <div className="flex items-center justify-end gap-1.5 text-[11px] text-[var(--on-surface-variant)]">
