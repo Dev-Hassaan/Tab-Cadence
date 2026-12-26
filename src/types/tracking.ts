@@ -9,6 +9,26 @@ export interface DailyRecord {
   date: string
   totalSeconds: number
   domains: Record<string, DomainStats>
+  /** Sound playing in a tab that was not being used. Never part of totalSeconds. */
+  listening?: ListeningStats
+}
+
+export interface ListeningStats {
+  totalSeconds: number
+  domains: Record<string, number>
+}
+
+export interface ListeningSession {
+  domain: string
+  tabId: number
+  sessionStartTimestamp: number
+  lastTickTimestamp: number
+}
+
+/** The last active site and when it ended, used to decide what counts as a new visit. */
+export interface LastVisit {
+  domain: string
+  endedAt: number
 }
 
 export interface ActiveSession {
@@ -28,6 +48,10 @@ export interface TrackingSettings {
   excludedDomains: string[]
   isTrackingPaused: boolean
   retentionDays: 90 | 365 | null
+  /** Keep counting through idle while the tab in view plays sound. */
+  trackWatching: boolean
+  /** Record sound from tabs that are not in view. */
+  trackListening: boolean
 }
 
 export interface StorageSchema {

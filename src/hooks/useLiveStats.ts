@@ -7,6 +7,7 @@ import type {
   ThemeMode,
   ThemePreference,
 } from '../types/tracking'
+import { liveSecondsSince } from '../lib/liveTime'
 
 function getLocalDateKey(date = new Date()): string {
   const year = date.getFullYear()
@@ -222,7 +223,7 @@ export function useLiveStats(): UseLiveStatsResult {
       return base
     }
 
-    const liveDelta = Math.max(0, Math.floor((now - lastTick) / 1000))
+    const liveDelta = liveSecondsSince(lastTick, now)
     if (liveDelta === 0) {
       return base
     }

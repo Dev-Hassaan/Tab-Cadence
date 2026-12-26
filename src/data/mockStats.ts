@@ -162,6 +162,8 @@ export function createMockDashboardData(): MockDashboardData {
       excludedDomains: ['localhost'],
       isTrackingPaused: false,
       retentionDays: null,
+      trackWatching: true,
+      trackListening: true,
     },
     theme: 'system',
   }

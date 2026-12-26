@@ -1,16 +1,21 @@
 import type {
   ActiveSession,
   DailyRecord,
+  LastVisit,
+  ListeningSession,
   StorageSchema,
   ThemePreference,
   TrackingSettings,
 } from '../types/tracking'
+import { getLocalDateKey } from './time'
 
 export const DEFAULT_SETTINGS: TrackingSettings = {
   idleTimeoutSeconds: 60,
   excludedDomains: [],
   isTrackingPaused: false,
   retentionDays: null,
+  trackWatching: true,
+  trackListening: true,
 }
 
 export const EMPTY_SESSION: ActiveSession = {
@@ -27,17 +32,12 @@ const DATE_KEY_RE = /^(\d{4})-(\d{2})-(\d{2})$/
 
 export interface BackgroundStorage extends StorageSchema {
   settings: TrackingSettings
+  listeningSession: ListeningSession | null
+  lastVisit: LastVisit | null
 }
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-export function getLocalDateKey(date = new Date()): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
 }
 
 export function extractTrackableDomain(rawUrl?: string): string | null {
@@ -93,6 +93,8 @@ export function sanitizeSettings(
     excludedDomains: [...base.excludedDomains],
     isTrackingPaused: base.isTrackingPaused,
     retentionDays: base.retentionDays,
+    trackWatching: base.trackWatching,
+    trackListening: base.trackListening,
   }
 
   if (!isPlainObject(input)) {
@@ -122,6 +124,14 @@ export function sanitizeSettings(
 
   if (input.retentionDays === null || input.retentionDays === 90 || input.retentionDays === 365) {
     next.retentionDays = input.retentionDays
+  }
+
+  if (typeof input.trackWatching === 'boolean') {
+    next.trackWatching = input.trackWatching
+  }
+
+  if (typeof input.trackListening === 'boolean') {
+    next.trackListening = input.trackListening
   }
 
   return next
@@ -163,88 +173,14 @@ export function ensureDailyRecord(
   return dailyRecords[dateKey]
 }
 
-function addSecondsToRecord(
-  dailyRecords: Record<string, DailyRecord>,
-  dateKey: string,
-  domain: string,
-  seconds: number,
-  timestamp: number,
-): void {
-  if (seconds <= 0) return
-  const record = ensureDailyRecord(dailyRecords, dateKey)
-  if (!record.domains[domain]) {
-    record.domains[domain] = {
-      domain,
-      seconds: 0,
-      visits: 0,
-      lastVisited: timestamp,
-    }
-  }
-  record.domains[domain].seconds += seconds
-  record.domains[domain].lastVisited = timestamp
-  record.totalSeconds += seconds
-}
-
-export function flushElapsed(
-  storage: BackgroundStorage,
-  now: number,
-  snapToNow: boolean,
-): boolean {
-  const session = storage.activeSession
-  if (!session.domain || session.isPaused || session.lastTickTimestamp === null) {
-    return false
-  }
-
-  const elapsedMs = now - session.lastTickTimestamp
-  if (elapsedMs < 1000) {
-    if (snapToNow) {
-      session.lastTickTimestamp = now
-      return true
-    }
-    return false
-  }
-
-  const wholeSeconds = Math.floor(elapsedMs / 1000)
-  let cursorMs = session.lastTickTimestamp
-  let remainingSeconds = wholeSeconds
-
-  while (remainingSeconds > 0) {
-    const cursorDate = new Date(cursorMs)
-    const dateKey = getLocalDateKey(cursorDate)
-    const nextMidnight = new Date(
-      cursorDate.getFullYear(),
-      cursorDate.getMonth(),
-      cursorDate.getDate() + 1,
-    ).getTime()
-    const secondsUntilMidnight = Math.ceil((nextMidnight - cursorMs) / 1000)
-    const chunk = Math.min(remainingSeconds, Math.max(1, secondsUntilMidnight))
-    const chunkEndMs = cursorMs + chunk * 1000
-
-    addSecondsToRecord(
-      storage.dailyRecords,
-      dateKey,
-      session.domain,
-      chunk,
-      Math.min(chunkEndMs, now),
-    )
-
-    cursorMs = chunkEndMs
-    remainingSeconds -= chunk
-  }
-
-  session.lastTickTimestamp = snapToNow
-    ? now
-    : session.lastTickTimestamp + wholeSeconds * 1000
-
-  return true
-}
-
 export async function readStorage(): Promise<BackgroundStorage> {
   const raw = await chrome.storage.local.get([
     'dailyRecords',
     'activeSession',
     'theme',
     'settings',
+    'listeningSession',
+    'lastVisit',
   ])
   const dailyRecords =
     (raw.dailyRecords as Record<string, DailyRecord> | undefined) ?? {}
@@ -256,6 +192,8 @@ export async function readStorage(): Promise<BackgroundStorage> {
     activeSession,
     theme: normalizeThemePreference(raw.theme),
     settings: sanitizeSettings(raw.settings, DEFAULT_SETTINGS),
+    listeningSession: (raw.listeningSession as ListeningSession | null | undefined) ?? null,
+    lastVisit: (raw.lastVisit as LastVisit | null | undefined) ?? null,
   }
 }
 
@@ -266,6 +204,8 @@ export async function writeStorage(
   const payload: Record<string, unknown> = {
     dailyRecords: storage.dailyRecords,
     activeSession: storage.activeSession,
+    listeningSession: storage.listeningSession,
+    lastVisit: storage.lastVisit,
   }
   if (includeSettings) {
     payload.settings = storage.settings

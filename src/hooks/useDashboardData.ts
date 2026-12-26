@@ -7,12 +7,15 @@ import type {
   ThemePreference,
   TrackingSettings,
 } from '../types/tracking'
+import { liveSecondsSince } from '../lib/liveTime'
 
 const DEFAULT_SETTINGS: TrackingSettings = {
   idleTimeoutSeconds: 60,
   excludedDomains: [],
   isTrackingPaused: false,
   retentionDays: null,
+  trackWatching: true,
+  trackListening: true,
 }
 
 const EMPTY_SESSION: ActiveSession = {
@@ -227,7 +230,7 @@ export function useDashboardData(): UseDashboardDataResult {
       return rawDailyRecords
     }
 
-    const liveDelta = Math.max(0, Math.floor((now - lastTick) / 1000))
+    const liveDelta = liveSecondsSince(lastTick, now)
     if (liveDelta === 0) {
       return rawDailyRecords
     }

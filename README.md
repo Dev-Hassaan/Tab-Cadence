@@ -10,7 +10,10 @@ Everything stays on your computer inside Chrome's local storage (`chrome.storage
 
 ### Popup (Quick View)
 - **Tracks active websites automatically:** Records time spent on `http://` and `https://` tabs and strips `www.` so `www.github.com` and `github.com` count as the same site.
-- **Pauses when you step away:** Stops counting when you switch to another app, leave Chrome unfocused, stay idle past your chosen timeout (default **60 seconds**), or open internal browser pages (`chrome://`, `chrome-extension://`, `edge://`, `about:`, and new tab pages).
+- **Pauses when you step away:** Stops counting when you switch to another app, leave Chrome unfocused, stay idle past your chosen timeout (default **60 seconds**), lock the screen, or open internal browser pages (`chrome://`, `chrome-extension://`, `edge://`, `about:`, and new tab pages). Time while Chrome was closed or the computer slept is never counted.
+- **Counts watching:** A video in the tab you are on keeps counting even if you do not touch the mouse.
+- **Records listening separately:** Sound from other tabs (music in the background) is stored on its own and never added to active time.
+- **Counts visits fairly:** A new visit means you changed site, or came back after 5 minutes or more. Switching to another app and back does not add one.
 - **Splits late-night browsing by local day:** Uses your computer's local date (`YYYY-MM-DD`, not UTC) and splits sessions cleanly across midnight so yesterday and today both stay accurate.
 - **Shows today at a glance:** Displays a live-ticking daily timer, an active-site pill with the current session timer, an interactive donut chart (top 5 sites + "Other"), and a site list you can sort by **Time**, **Visits**, or **Name**.
 - **Opens the full dashboard cleanly:** Clicking **Dashboard** in the popup focuses your already-open Dashboard tab instead of opening duplicates.
@@ -24,7 +27,7 @@ Everything stays on your computer inside Chrome's local storage (`chrome.storage
 - **Sortable Domain Table:** Lets you sort by **Domain**, **Time** (with progress bar), **Visits**, or **Avg / Visit**, hide noisy subdomains (like `accounts.google.com` or `auth.github.com`), and exclude any site in one click.
 
 ### Settings & Local Backups (`#/settings`)
-- **Tracking & Idle:** Turn **Pause All Tracking** on/off anytime and pick an **Idle Timeout** (`30s`, `60s`, `2m`, or `5m`). Changes take effect immediately without reloading the extension.
+- **Tracking & Idle:** Turn **Pause All Tracking**, **Count Watching**, and **Track Listening** on/off anytime and pick an **Idle Timeout** (`30s`, `60s`, `2m`, or `5m`). Changes take effect immediately without reloading the extension.
 - **Excluded Domains:** Paste any URL or domain name (cleaned automatically to a lowercase hostname without `www.`) to add it to your ignore list. Remove entries anytime using the chip `×` button. Excluding a domain ignores both that site and its subdomains.
 - **Appearance:** Choose **System** (follows your computer's light/dark setting), **Light**, or **Dark**.
 - **Data & Backup (100% Local):**
@@ -85,6 +88,7 @@ Tab Cadence asks for only the four minimal permissions declared in `manifest.jso
 | --- | --- |
 | `npm run dev` | Starts the Vite dev server for fast preview of `index.html` and `dashboard.html` in a regular browser tab. Outside Chrome, sample data (90 days of history) loads automatically from `src/data/mockStats.ts` with a **Preview** badge. |
 | `npm run build` | Type-checks (`tsc -b`) and builds `dist/index.html`, `dist/dashboard.html`, standalone `dist/service-worker.js`, and `dist/manifest.json`. |
+| `npm test` | Runs the `vitest` tests in `tests/` against a fake `chrome` object and clock. |
 | `npm run lint` | Runs `oxlint` across the project to catch React and TypeScript issues. |
 | `npm run preview` | Serves the built `dist/` files locally for a quick static check. |
 
@@ -95,7 +99,7 @@ Browser events (tabs, windows, idle, alarms) + UI messages
         │
         ▼
 src/background/service-worker.ts   ← Sole writer to chrome.storage.local
-        │  (with background-only storage.ts & backup.ts, inlined into standalone service-worker.js)
+        │  (with background-only tracker, sessions, storage, time & backup files, inlined into service-worker.js)
         ├── Serialized promise queue (prevents race conditions)
         ├── 30s chrome.alarms flush (no setInterval)
         ├── Configurable idle timeout, pause switch, & domain exclusions
@@ -126,10 +130,15 @@ src/hooks/useDashboardData.ts      ← Dashboard hook (1s live timer + message h
 | `doc/` | Technical notes, improvement plans, and Phase 1 / Phase 2 PR plans |
 | `src/types/tracking.ts` | Shared TypeScript types (`TrackingSettings`, `ThemePreference`, `StorageSchema`, `RuntimeMessage`) |
 | `src/styles/tokens.css` | M3 Google Blue (`#1A73E8`) light/dark tokens, popup-scoped `400px` width rule, and `--heatmap-0`..`--heatmap-4` shades |
+| `src/lib/liveTime.ts` | Seconds to add on screen for a running session |
+| `tests/` | `vitest` tests with a fake `chrome` object |
 | `src/lib/utils.ts` | `cn` class-name helper used by `shadcn/ui` components |
 | `src/data/mockStats.ts` | Sample preview data (`createMockLiveState` & 90-day `createMockDashboardData`) for `npm run dev` |
-| `src/background/service-worker.ts` | Event-driven Chrome tracker, message router, and sole `chrome.storage.local` writer |
-| `src/background/storage.ts` | Background-only defaults, settings sanitization, domain exclusion matching, retention pruning, and elapsed-time flushing |
+| `src/background/service-worker.ts` | Chrome event listeners and message router |
+| `src/background/tracker.ts` | Decides which tab is being used or heard, and starts and ends sessions |
+| `src/background/sessions.ts` | Adds elapsed time to daily totals and drops long gaps |
+| `src/background/time.ts` | Local date keys, midnight splitting, and time limits |
+| `src/background/storage.ts` | Background-only defaults, settings sanitization, domain exclusion matching, retention pruning, reads and writes |
 | `src/background/backup.ts` | Background-only JSON import validation and idempotent record merging |
 | `src/hooks/useLiveStats.ts` | Read-only popup storage subscriber with 1s live tick and theme preference support |
 | `src/hooks/useDashboardData.ts` | Read-only dashboard storage subscriber with 1s live tick, system/light/dark theme resolver, and runtime message helpers |
@@ -192,8 +201,12 @@ Daily buckets are keyed by local-timezone `YYYY-MM-DD` strings so browsing near 
     "idleTimeoutSeconds": 60,
     "excludedDomains": ["example.com"],
     "isTrackingPaused": false,
-    "retentionDays": null
-  }
+    "retentionDays": null,
+    "trackWatching": true,
+    "trackListening": true
+  },
+  "listeningSession": null,
+  "lastVisit": { "domain": "github.com", "endedAt": 1797863700000 }
 }
 ```
 

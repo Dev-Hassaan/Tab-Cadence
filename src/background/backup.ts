@@ -1,4 +1,4 @@
-import type { DailyRecord, DomainStats } from '../types/tracking'
+import type { DailyRecord, DomainStats, ListeningStats } from '../types/tracking'
 import { isPlainObject, normalizeDomain } from './storage'
 
 const DATE_KEY_RE = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -20,6 +20,32 @@ function isValidDateKey(dateKey: string): boolean {
 function toSafeInt(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null
   return Math.max(0, Math.floor(value))
+}
+
+/** Listening data is optional: backups from older versions do not have it. */
+function sanitizeListening(raw: unknown): ListeningStats | undefined {
+  if (!isPlainObject(raw) || !isPlainObject(raw.domains)) return undefined
+
+  const domains: Record<string, number> = {}
+  let sum = 0
+  for (const [rawDomain, rawSeconds] of Object.entries(raw.domains)) {
+    const domain = normalizeDomain(rawDomain)
+    const seconds = toSafeInt(rawSeconds)
+    if (!domain || seconds === null) continue
+    domains[domain] = (domains[domain] ?? 0) + seconds
+    sum += seconds
+  }
+  return { totalSeconds: Math.max(toSafeInt(raw.totalSeconds) ?? 0, sum), domains }
+}
+
+function mergeListening(a?: ListeningStats, b?: ListeningStats): ListeningStats | undefined {
+  if (!a || !b) return a ?? b
+  const domains = { ...a.domains }
+  for (const [domain, seconds] of Object.entries(b.domains)) {
+    domains[domain] = Math.max(domains[domain] ?? 0, seconds)
+  }
+  const sum = Object.values(domains).reduce((total, seconds) => total + seconds, 0)
+  return { totalSeconds: Math.max(a.totalSeconds, b.totalSeconds, sum), domains }
 }
 
 export function validateImportDailyRecords(
@@ -93,6 +119,8 @@ export function validateImportDailyRecords(
       totalSeconds: Math.max(totalSeconds, domainSecondsSum),
       domains,
     }
+    const listening = sanitizeListening(rawRecord.listening)
+    if (listening) sanitized[dateKey].listening = listening
   }
 
   return { ok: true, records: sanitized, importedDays: entries.length }
@@ -133,5 +161,7 @@ export function mergeImportedRecords(
       totalSeconds: Math.max(existingRecord.totalSeconds, importedRecord.totalSeconds, domainSecondsSum),
       domains: mergedDomains,
     }
+    const listening = mergeListening(existingRecord.listening, importedRecord.listening)
+    if (listening) target[dateKey].listening = listening
   }
 }

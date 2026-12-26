@@ -4,163 +4,16 @@ import {
   type BackgroundStorage,
   EMPTY_SESSION,
   ensureDailyRecord,
-  extractTrackableDomain,
-  flushElapsed,
-  getLocalDateKey,
-  isDomainExcluded,
   isPlainObject,
   normalizeThemePreference,
-  pruneOldRecords,
   readStorage,
   sanitizeSettings,
   writeStorage,
 } from './storage'
+import { getLocalDateKey } from './time'
+import { applyRetention, enqueue, startFresh, syncTracking, watchPopup } from './tracker'
 
 const FLUSH_ALARM_NAME = 'tab-cadence-flush'
-const POPUP_PORT_NAME = 'tab-cadence-popup'
-
-let operationQueue: Promise<unknown> = Promise.resolve()
-let openPopupPorts = 0
-let lastPruneDateKey: string | null = null
-
-async function isPopupOpen(): Promise<boolean> {
-  if (openPopupPorts > 0) return true
-  if (typeof chrome.runtime.getContexts === 'function') {
-    try {
-      const contexts = await chrome.runtime.getContexts({
-        contextTypes: ['POPUP'],
-      })
-      return contexts.length > 0
-    } catch {
-      return false
-    }
-  }
-  return false
-}
-
-function enqueue<T>(task: () => Promise<T>): Promise<T> {
-  const next = operationQueue.then(task, task)
-  operationQueue = next.catch(() => {})
-  return next
-}
-
-function maybePruneOnRollover(storage: BackgroundStorage, now: number): boolean {
-  const todayKey = getLocalDateKey(new Date(now))
-  if (lastPruneDateKey === todayKey) return false
-  lastPruneDateKey = todayKey
-  return pruneOldRecords(storage.dailyRecords, storage.settings.retentionDays, now)
-}
-
-async function pauseTracking(
-  now: number,
-  existingStorage?: BackgroundStorage,
-  alreadyDirty = false,
-): Promise<BackgroundStorage> {
-  const storage = existingStorage ?? (await readStorage())
-  const pruned = existingStorage ? alreadyDirty : maybePruneOnRollover(storage, now)
-  const hadActive = !storage.activeSession.isPaused || storage.activeSession.domain !== null
-  const flushed = flushElapsed(storage, now, true)
-
-  if (hadActive || flushed || pruned) {
-    storage.activeSession = { ...EMPTY_SESSION }
-    await writeStorage(storage)
-  }
-
-  return storage
-}
-
-async function syncActiveTab(
-  now: number,
-  allowPopupFocus = false,
-  existingStorage?: BackgroundStorage,
-  alreadyDirty = false,
-): Promise<BackgroundStorage> {
-  const storage = existingStorage ?? (await readStorage())
-  const pruned = alreadyDirty || maybePruneOnRollover(storage, now)
-
-  if (storage.settings.isTrackingPaused) {
-    return pauseTracking(now, storage, pruned)
-  }
-
-  const idleState = await chrome.idle.queryState(storage.settings.idleTimeoutSeconds)
-  if (idleState !== 'active') {
-    return pauseTracking(now, storage, pruned)
-  }
-
-  let focusedWindow: chrome.windows.Window | null = null
-  try {
-    focusedWindow = await chrome.windows.getLastFocused({
-      populate: false,
-      windowTypes: ['normal'],
-    })
-  } catch {
-    return pauseTracking(now, storage, pruned)
-  }
-
-  if (
-    !focusedWindow ||
-    focusedWindow.id === undefined ||
-    focusedWindow.id === chrome.windows.WINDOW_ID_NONE
-  ) {
-    return pauseTracking(now, storage, pruned)
-  }
-
-  const popupOpen = allowPopupFocus || (await isPopupOpen())
-  const windowVisibleWithPopup = popupOpen && focusedWindow.state !== 'minimized'
-  if (!focusedWindow.focused && !windowVisibleWithPopup) {
-    return pauseTracking(now, storage, pruned)
-  }
-
-  const [activeTab] = await chrome.tabs.query({
-    active: true,
-    windowId: focusedWindow.id,
-  })
-
-  const domain = extractTrackableDomain(activeTab?.url)
-  if (
-    !activeTab ||
-    activeTab.id === undefined ||
-    !domain ||
-    isDomainExcluded(domain, storage.settings.excludedDomains)
-  ) {
-    return pauseTracking(now, storage, pruned)
-  }
-
-  const session = storage.activeSession
-  if (!session.isPaused && session.domain === domain) {
-    const flushed = flushElapsed(storage, now, false)
-    const targetChanged =
-      session.tabId !== activeTab.id || session.windowId !== focusedWindow.id
-    session.tabId = activeTab.id
-    session.windowId = focusedWindow.id
-    if (flushed || targetChanged || pruned) {
-      await writeStorage(storage)
-    }
-    return storage
-  }
-
-  flushElapsed(storage, now, true)
-
-  const todayKey = getLocalDateKey(new Date(now))
-  const todayRecord = ensureDailyRecord(storage.dailyRecords, todayKey)
-  if (!todayRecord.domains[domain]) {
-    todayRecord.domains[domain] = { domain, seconds: 0, visits: 0, lastVisited: now }
-  }
-  todayRecord.domains[domain].visits += 1
-  todayRecord.domains[domain].lastVisited = now
-
-  storage.activeSession = {
-    domain,
-    tabId: activeTab.id,
-    windowId: focusedWindow.id,
-    sessionStartTimestamp: now,
-    lastTickTimestamp: now,
-    isPaused: false,
-  }
-
-  await writeStorage(storage)
-  return storage
-}
 
 function buildLiveState(storage: BackgroundStorage, now: number): LiveTrackingState {
   const todayKey = getLocalDateKey(new Date(now))
@@ -183,51 +36,36 @@ async function ensureFlushAlarm(): Promise<void> {
   }
 }
 
+function syncSoon(): void {
+  void enqueue(() => syncTracking(Date.now()))
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   void ensureFlushAlarm()
-  void enqueue(() => syncActiveTab(Date.now()))
+  syncSoon()
 })
 
 chrome.runtime.onStartup.addListener(() => {
   void ensureFlushAlarm()
-  void enqueue(() => syncActiveTab(Date.now()))
+  void enqueue(() => startFresh(Date.now()))
 })
 
-chrome.tabs.onActivated.addListener(() => {
-  void enqueue(() => syncActiveTab(Date.now()))
-})
+chrome.tabs.onActivated.addListener(syncSoon)
+chrome.tabs.onRemoved.addListener(syncSoon)
+chrome.windows.onFocusChanged.addListener(syncSoon)
+chrome.idle.onStateChanged.addListener(syncSoon)
 
 chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
-  if (tab.active && (changeInfo.url || changeInfo.status === 'complete')) {
-    void enqueue(() => syncActiveTab(Date.now()))
-  }
+  const soundChanged = changeInfo.audible !== undefined || changeInfo.mutedInfo !== undefined
+  const pageChanged = changeInfo.url || changeInfo.status === 'complete'
+  // Sound can start or stop in any tab; page loads only matter on the tab in view.
+  if (soundChanged || (pageChanged && (tab.active || tab.audible))) syncSoon()
 })
 
-chrome.tabs.onRemoved.addListener(() => {
-  void enqueue(() => syncActiveTab(Date.now()))
-})
-
-chrome.windows.onFocusChanged.addListener(() => {
-  void enqueue(() => syncActiveTab(Date.now()))
-})
-
-chrome.runtime.onConnect.addListener((port) => {
-  if (port.name !== POPUP_PORT_NAME) return
-  openPopupPorts += 1
-  port.onDisconnect.addListener(() => {
-    openPopupPorts = Math.max(0, openPopupPorts - 1)
-    void enqueue(() => syncActiveTab(Date.now()))
-  })
-})
-
-chrome.idle.onStateChanged.addListener((state) => {
-  void enqueue(() => (state === 'active' ? syncActiveTab(Date.now()) : pauseTracking(Date.now())))
-})
+watchPopup()
 
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === FLUSH_ALARM_NAME) {
-    void enqueue(() => syncActiveTab(Date.now()))
-  }
+  if (alarm.name === FLUSH_ALARM_NAME) syncSoon()
 })
 
 chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResponse) => {
@@ -236,7 +74,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
   if (message.type === 'GET_LIVE_STATE') {
     enqueue(async () => {
       const now = Date.now()
-      const storage = await syncActiveTab(now, true)
+      const storage = await syncTracking(now, true)
       return buildLiveState(storage, now)
     })
       .then((liveState) => sendResponse(liveState))
@@ -282,17 +120,11 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
         chrome.idle.setDetectionInterval(next.idleTimeoutSeconds)
       }
       if (next.retentionDays !== null && next.retentionDays !== prev.retentionDays) {
-        lastPruneDateKey = getLocalDateKey(new Date(now))
-        pruneOldRecords(storage.dailyRecords, next.retentionDays, now)
+        applyRetention(storage, now)
       }
 
       await writeStorage(storage, true)
-
-      if (next.isTrackingPaused) {
-        await pauseTracking(now, storage, false)
-      } else {
-        await syncActiveTab(now, false, storage, false)
-      }
+      await syncTracking(now, false, storage)
 
       return { ok: true, settings: next }
     })
@@ -332,6 +164,8 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
       await chrome.storage.local.set({
         dailyRecords: {},
         activeSession: { ...EMPTY_SESSION },
+        listeningSession: null,
+        lastVisit: null,
       })
       return { ok: true }
     })
