@@ -1,6 +1,8 @@
 import * as React from "react"
 import { cn } from "cn"
+import { AnimatePresence, motion } from "framer-motion"
 import * as RechartsPrimitive from "recharts"
+import { TIP_CLASS } from "../../lib/tipClass"
 import type { TooltipValueType } from "recharts"
 
 // Format: { THEME_NAME: CSS_SELECTOR }
@@ -111,7 +113,15 @@ ${colorConfig
   )
 }
 
-const ChartTooltip = RechartsPrimitive.Tooltip
+/** The wrapper stays visible so the tooltip can fade out instead of vanishing. */
+function ChartTooltip(props: React.ComponentProps<typeof RechartsPrimitive.Tooltip>) {
+  return (
+    <RechartsPrimitive.Tooltip
+      {...props}
+      wrapperStyle={{ visibility: "visible", pointerEvents: "none", zIndex: 20 }}
+    />
+  )
+}
 
 function ChartTooltipContent({
   active,
@@ -179,22 +189,23 @@ function ChartTooltipContent({
     labelKey,
   ])
 
-  if (!active || !payload?.length) {
-    return null
-  }
-
-  const nestLabel = payload.length === 1 && indicator !== "dot"
+  const shown = active && payload?.length
+  const nestLabel = payload?.length === 1 && indicator !== "dot"
 
   return (
-    <div
-      className={cn(
-        "grid min-w-32 items-start gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl",
-        className
-      )}
+    <AnimatePresence>
+      {shown ? (
+    <motion.div
+      key="tooltip"
+      initial={{ opacity: 0, scale: 0.95, y: 4 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.95 }}
+      transition={{ duration: 0.15, ease: "easeOut" }}
+      className={cn("grid min-w-32 items-start gap-1.5", TIP_CLASS, className)}
     >
       {!nestLabel ? tooltipLabel : null}
       <div className="grid gap-1.5">
-        {payload
+        {(payload ?? [])
           .filter((item) => item.type !== "none")
           .map((item, index) => {
             const key = `${nameKey ?? item.name ?? item.dataKey ?? "value"}`
@@ -263,7 +274,9 @@ function ChartTooltipContent({
             )
           })}
       </div>
-    </div>
+    </motion.div>
+      ) : null}
+    </AnimatePresence>
   )
 }
 

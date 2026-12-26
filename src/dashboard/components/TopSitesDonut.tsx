@@ -205,7 +205,6 @@ export function TopSitesDonut({
                       onMouseEnter={() => setHovered(slice.name)}
                       onFocus={() => setHovered(slice.name)}
                       onBlur={clearHover}
-                      title={isOther ? undefined : `See the trend for ${slice.name}`}
                       className={`flex w-full items-center gap-3 rounded-[var(--radius-md)] px-3 py-2 text-left transition-colors ${isOther ? '' : 'cursor-pointer'} ${active?.key === slice.key ? 'bg-[var(--surface-container-high)]' : ''}`}
                     >
                       {isOther ? (

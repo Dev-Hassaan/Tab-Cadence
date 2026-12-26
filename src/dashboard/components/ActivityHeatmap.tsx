@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select'
+import { Tip } from '../../components/ui/tooltip'
 import { useEntranceAnimation } from '../../hooks/useEntranceAnimation'
 import { formatDuration, getLocalDateKey } from '../../lib/format'
 import { buildHeatmapData, buildRangeOptions, type HeatmapCell } from '../../lib/heatmap'
@@ -73,20 +74,7 @@ export function ActivityHeatmap({ dailyRecords, onSelectDay }: ActivityHeatmapPr
     if (scroller) scroller.scrollLeft = scroller.scrollWidth
   }, [range])
 
-  // The floating label above the square under the pointer or keyboard focus.
-  const [tooltip, setTooltip] = useState<{ x: number; y: number } | null>(null)
-  const showCell = (cell: HeatmapCell, square: HTMLElement) => {
-    const area = scrollerRef.current?.parentElement?.getBoundingClientRect()
-    if (!area) return
-    const box = square.getBoundingClientRect()
-    const x = box.left + box.width / 2 - area.left
-    setTooltip({ x: Math.min(Math.max(x, 96), area.width - 96), y: box.top - area.top })
-    setActiveCell(cell)
-  }
-  const hideCell = () => {
-    setTooltip(null)
-    setActiveCell(null)
-  }
+  const hideCell = () => setActiveCell(null)
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = ARROW_STEPS[event.key]
@@ -152,19 +140,6 @@ export function ActivityHeatmap({ dailyRecords, onSelectDay }: ActivityHeatmapPr
       </CardHeader>
 
       <CardContent className="flex flex-col gap-3">
-        <div className="relative">
-        {tooltip && activeCell && (
-          <div
-            role="tooltip"
-            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+6px)] rounded-[var(--radius-sm)] border border-[var(--outline-variant)]/50 bg-[var(--surface-container-lowest)] px-2.5 py-1.5 text-xs whitespace-nowrap shadow-lg"
-            style={{ left: tooltip.x, top: tooltip.y }}
-          >
-            <p className="text-[var(--on-surface-variant)]">{activeCell.formattedDate}</p>
-            <p className="font-medium tabular-nums text-[var(--on-surface)]">
-              {describeTime(activeCell.seconds)}
-            </p>
-          </div>
-        )}
         <div ref={scrollerRef} className="w-full overflow-x-auto px-1 pt-0.5 pb-1" onScroll={hideCell}>
           <motion.div
             key={range}
@@ -231,8 +206,11 @@ export function ActivityHeatmap({ dailyRecords, onSelectDay }: ActivityHeatmapPr
                 const isSelected = activeCell?.dateKey === cell.dateKey
 
                 return (
-                  <button
+                  <Tip
                     key={cell.dateKey}
+                    content={`${cell.formattedDate}\n${describeTime(cell.seconds)}`}
+                  >
+                  <button
                     type="button"
                     data-date={cell.dateKey}
                     tabIndex={cell.dateKey === tabStop ? 0 : -1}
@@ -241,9 +219,9 @@ export function ActivityHeatmap({ dailyRecords, onSelectDay }: ActivityHeatmapPr
                       hideCell()
                       onSelectDay(cell.dateKey)
                     }}
-                    onMouseEnter={(event) => showCell(cell, event.currentTarget)}
-                    onFocus={(event) => {
-                      showCell(cell, event.currentTarget)
+                    onMouseEnter={() => setActiveCell(cell)}
+                    onFocus={() => {
+                      setActiveCell(cell)
                       setFocusKey(cell.dateKey)
                     }}
                     onBlur={hideCell}
@@ -258,11 +236,11 @@ export function ActivityHeatmap({ dailyRecords, onSelectDay }: ActivityHeatmapPr
                         : undefined,
                     }}
                   />
+                  </Tip>
                 )
               })}
             </div>
           </motion.div>
-        </div>
         </div>
 
         <div className="flex items-center justify-end gap-1.5 text-[11px] text-[var(--on-surface-variant)]">

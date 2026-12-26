@@ -58,7 +58,7 @@ export function GoalsCard({ data }: { data: UseDashboardDataResult }) {
           <div className="space-y-0.5">
             <p className="text-sm font-medium text-[var(--on-surface)]">Rewards</p>
             <p className="text-xs text-[var(--on-surface-variant)]">
-              Show the goal ring, streaks, badges and celebrations.
+              Show the goal ring and the Rewards page with streaks and badges.
             </p>
           </div>
           <Switch

@@ -14,6 +14,7 @@ import { useEntranceAnimation } from '../../hooks/useEntranceAnimation'
 import { formatDuration } from '../../lib/format'
 import { OTHER_COLOR, siteColor } from '../../lib/siteColor'
 import type { DomainStats } from '../../types/tracking'
+import { Tip } from '../../components/ui/tooltip'
 
 interface DomainListProps {
   domains: Record<string, DomainStats>
@@ -206,11 +207,12 @@ export function DomainList({
                     {item.domain}
                   </span>
                   {isActive && (
-                    <span
-                      className="h-1.5 w-1.5 shrink-0 rounded-[var(--radius-full)] bg-[var(--tertiary)]"
-                      title="Currently active"
-                      aria-label="Currently active"
-                    />
+                    <Tip content="Currently active">
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-[var(--radius-full)] bg-[var(--tertiary)]"
+                        aria-label="Currently active"
+                      />
+                    </Tip>
                   )}
                 </div>
 

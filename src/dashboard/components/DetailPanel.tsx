@@ -12,6 +12,7 @@ import { siteColor } from '../../lib/siteColor'
 import { mainDomain, summarize } from '../../lib/summary'
 import type { Period } from '../../lib/period'
 import type { DailyRecord, DomainStats } from '../../types/tracking'
+import { Tip } from '../../components/ui/tooltip'
 
 export type Detail = { type: 'day'; dateKey: string } | { type: 'site'; domain: string }
 
@@ -92,10 +93,9 @@ function Trend({
       {values.map(({ dateKey, seconds }) => {
         const label = `${formatFullDate(parseDateKey(dateKey))}: ${formatDuration(seconds)}`
         return (
+          <Tip key={dateKey} content={label}>
           <button
-            key={dateKey}
             type="button"
-            title={label}
             aria-label={label}
             onClick={() => onSelectDay(dateKey)}
             className="flex h-full min-w-0 flex-1 cursor-pointer items-end hover:bg-[var(--surface-container-highest)]"
@@ -105,6 +105,7 @@ function Trend({
               style={{ height: `${(seconds / max) * 100}%`, backgroundColor: color }}
             />
           </button>
+          </Tip>
         )
       })}
     </div>

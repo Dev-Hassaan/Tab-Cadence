@@ -3,6 +3,7 @@ import { useLiveStats } from '../hooks/useLiveStats'
 import { DomainList } from './components/DomainList'
 import { Header } from './components/Header'
 import { SummaryCard } from './components/SummaryCard'
+import { TipLayer } from '../components/ui/tooltip'
 
 export function Popup() {
   const {
@@ -51,6 +52,7 @@ export function Popup() {
           )}
         </main>
       </div>
+      <TipLayer />
     </MotionConfig>
   )
 }

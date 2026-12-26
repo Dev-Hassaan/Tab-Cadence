@@ -4,6 +4,7 @@ import { TableCell, TableRow } from '@/components/ui/table'
 import { formatDuration } from '../../lib/format'
 import type { DomainStats } from '../../types/tracking'
 import { ChangeBadge } from './ChangeBadge'
+import { Tip } from '../../components/ui/tooltip'
 
 // eslint-disable-next-line react/only-export-components
 export const withAverage = (stats: DomainStats) => ({
@@ -13,17 +14,18 @@ export const withAverage = (stats: DomainStats) => ({
 
 export function ExcludeButton({ domain, onExclude }: { domain: string; onExclude: (domain: string) => void }) {
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-sm"
-      onClick={() => onExclude(domain)}
-      aria-label={`Exclude ${domain} from tracking`}
-      title={`Exclude ${domain} from future tracking`}
-      className="text-[var(--on-surface-variant)] hover:bg-[var(--error-container)] hover:text-[var(--on-error-container)]"
-    >
-      <Block className="size-4 fill-current" aria-hidden="true" />
-    </Button>
+    <Tip content={`Exclude ${domain} from future tracking`}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        onClick={() => onExclude(domain)}
+        aria-label={`Exclude ${domain} from tracking`}
+        className="text-[var(--on-surface-variant)] hover:bg-[var(--error-container)] hover:text-[var(--on-error-container)]"
+      >
+        <Block className="size-4 fill-current" aria-hidden="true" />
+      </Button>
+    </Tip>
   )
 }
 

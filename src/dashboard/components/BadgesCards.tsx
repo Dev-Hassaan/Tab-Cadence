@@ -1,15 +1,11 @@
-import { Dialog } from '@base-ui/react/dialog'
 import { Lock } from '@material-symbols-svg/react/rounded/icons/lock'
 import { WorkspacePremium } from '@material-symbols-svg/react/rounded/icons/workspace-premium'
-import { useRef } from 'react'
-import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Rewards } from '../../hooks/useRewards'
-import { formatDuration, formatFullDate, parseDateKey } from '../../lib/format'
+import { formatDuration, formatFullDate, getLocalDateKey, parseDateKey } from '../../lib/format'
 
-export function BadgesDialog({ rewards }: { rewards: Rewards }) {
+export function BadgesCards({ rewards }: { rewards: Rewards }) {
   const { badges, unlocked, records, streak } = rewards
-  // Focus the dialog itself, so long content opens at the top.
-  const popupRef = useRef<HTMLDivElement>(null)
   const personalRecords = [
     {
       label: 'Lowest day',
@@ -31,24 +27,13 @@ export function BadgesDialog({ rewards }: { rewards: Rewards }) {
   ]
 
   return (
-    <Dialog.Root>
-      <Dialog.Trigger render={<Button variant="outline" className="h-9 rounded-[var(--radius-full)] px-4" />}>
-        <WorkspacePremium className="size-4 fill-current" aria-hidden="true" />
-        Badges
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-        <Dialog.Popup
-          ref={popupRef}
-          initialFocus={popupRef}
-          className="fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-[var(--radius-lg)] bg-[var(--surface-container-low)] p-5 text-[var(--on-surface)] shadow-xl transition duration-200 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
-          <div className="space-y-1">
-            <Dialog.Title className="text-lg font-semibold">Badges and records</Dialog.Title>
-            <Dialog.Description className="text-xs text-[var(--on-surface-variant)]">
-              Rewards go to balance: they never ask for more browsing.
-            </Dialog.Description>
-          </div>
-
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-[var(--on-surface)]">Badges</CardTitle>
+          <CardDescription>Rewards go to balance: they never ask for more browsing.</CardDescription>
+        </CardHeader>
+        <CardContent>
           <ul className="grid gap-2 sm:grid-cols-2">
             {badges.map((badge) => {
               const date = unlocked[badge.id] ?? badge.earnedOn
@@ -64,7 +49,14 @@ export function BadgesDialog({ rewards }: { rewards: Rewards }) {
                     <Icon className="size-5 fill-current" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium">{badge.name}</p>
+                    <p className="text-sm font-medium">
+                      {badge.name}
+                      {date === getLocalDateKey() && (
+                        <span className="ml-2 rounded-full bg-[var(--primary)] px-2 py-0.5 text-[10px] text-[var(--on-primary)]">
+                          New
+                        </span>
+                      )}
+                    </p>
                     <p className="text-xs text-[var(--on-surface-variant)]">{badge.description}</p>
                     {date ? (
                       <p className="mt-1 text-xs font-medium text-[var(--primary)]">
@@ -88,7 +80,14 @@ export function BadgesDialog({ rewards }: { rewards: Rewards }) {
               )
             })}
           </ul>
+        </CardContent>
+      </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-[var(--on-surface)]">Personal records</CardTitle>
+        </CardHeader>
+        <CardContent>
           <dl className="grid gap-2 sm:grid-cols-3">
             {personalRecords.map((record) => (
               <div key={record.label} className="rounded-[var(--radius-md)] bg-[var(--surface-container-high)] p-3">
@@ -98,12 +97,8 @@ export function BadgesDialog({ rewards }: { rewards: Rewards }) {
               </div>
             ))}
           </dl>
-
-          <Dialog.Close render={<Button className="h-9 self-end rounded-[var(--radius-full)] px-5" />}>
-            Close
-          </Dialog.Close>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </CardContent>
+      </Card>
+    </>
   )
 }

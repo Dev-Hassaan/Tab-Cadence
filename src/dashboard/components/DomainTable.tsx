@@ -37,6 +37,7 @@ import { siteColor } from '../../lib/siteColor'
 import type { SiteRow } from '../../lib/summary'
 import { ChangeBadge } from './ChangeBadge'
 import { ExcludeButton, SubdomainRow, withAverage } from './SubdomainRow'
+import { Tip } from '../../components/ui/tooltip'
 
 export interface DomainTableProps {
   sites: SiteRow[]
@@ -148,20 +149,22 @@ export function DomainTable({
                   style={{ backgroundColor: siteColor(domain) }}
                   aria-hidden="true"
                 />
-                <button
-                  type="button"
-                  onClick={() => onSelectSite(domain)}
-                  title={`See the trend for ${domain}`}
-                  className="max-w-[140px] cursor-pointer truncate text-left font-medium text-[var(--on-surface)] hover:underline md:max-w-[260px]"
-                >
-                  {domain}
-                </button>
+                <Tip content={`See the trend for ${domain}`}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectSite(domain)}
+                    className="max-w-[140px] cursor-pointer truncate text-left font-medium text-[var(--on-surface)] hover:underline md:max-w-[260px]"
+                  >
+                    {domain}
+                  </button>
+                </Tip>
                 {isActive && (
-                  <span
-                    className="h-2 w-2 shrink-0 rounded-[var(--radius-full)] bg-[var(--tertiary)]"
-                    title="Currently active"
-                    aria-label="Currently active"
-                  />
+                  <Tip content="Currently active">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-[var(--radius-full)] bg-[var(--tertiary)]"
+                      aria-label="Currently active"
+                    />
+                  </Tip>
                 )}
               </div>
             )

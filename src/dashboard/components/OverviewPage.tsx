@@ -6,14 +6,12 @@ import type { UseDashboardDataResult } from '../../hooks/useDashboardData'
 import { Rise } from '../../components/motion/Rise'
 import { useStorageStatus } from '../../hooks/useStorageStatus'
 import { buildPeriod, type CustomRange, type Timeframe } from '../../lib/period'
-import { useRewards } from '../../hooks/useRewards'
 import { useSessionLog } from '../../hooks/useSessionLog'
 import { secondsByTimeOfDay } from '../../lib/activity'
+import { getLocalDateKey } from '../../lib/format'
 import { overLimitSites } from '../../lib/rewards'
 import { summarize } from '../../lib/summary'
 import { ActivityHeatmap } from './ActivityHeatmap'
-import { Celebration } from './Celebration'
-import { RewardsStrip } from './RewardsStrip'
 import { DailyActivityChart } from './DailyActivityChart'
 import { DomainTable } from './DomainTable'
 import { DetailPanel, type Detail } from './DetailPanel'
@@ -39,7 +37,6 @@ function OverviewSkeleton() {
         <Skeleton className="h-[280px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)]" />
         <Skeleton className="h-[280px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)]" />
       </div>
-      <Skeleton className="h-[188px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)]" />
       <Skeleton className="h-[260px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)]" />
     </div>
   )
@@ -72,21 +69,15 @@ export function OverviewPage({ data }: OverviewPageProps) {
   const selectSite = useCallback((domain: string) => setDetail({ type: 'site', domain }), [])
 
   const { log } = useSessionLog(data.isPreviewMode, data.dailyRecords)
-  const rewards = useRewards(data, log)
   // Compare today with yesterday up to the same time, when the log allows it.
   const yesterday = timeframe === 'today' ? log[previousKeys[0]] : undefined
   const { rewardsEnabled, dailyBudgetMinutes } = data.settings
-  const todayRecord = data.dailyRecords[rewards.todayKey]
+  const todayRecord = data.dailyRecords[getLocalDateKey()]
+  const overLimit = rewardsEnabled ? overLimitSites(todayRecord, data.settings) : []
   const goal =
     rewardsEnabled && dailyBudgetMinutes !== null
       ? { seconds: todayRecord?.totalSeconds ?? 0, budgetSeconds: dailyBudgetMinutes * 60 }
       : undefined
-  const unlockedNames = rewards.badges
-    .filter((badge) => rewards.justUnlocked.includes(badge.id))
-    .map((badge) => badge.name)
-  const { clearJustUnlocked } = rewards
-  const closeUnlockNotice = useCallback(() => clearJustUnlocked([]), [clearJustUnlocked])
-
   const hasAnyHistory = Object.keys(data.dailyRecords).length > 0
   const hasTimeframeData = summary.totalSeconds > 0 && summary.sites.length > 0
 
@@ -167,14 +158,10 @@ export function OverviewPage({ data }: OverviewPageProps) {
             goal={goal}
           />
 
-          {rewardsEnabled && (
-            <Rise order={3}>
-              <RewardsStrip
-                rewards={rewards}
-                hasBudget={dailyBudgetMinutes !== null}
-                overLimit={overLimitSites(todayRecord, data.settings)}
-              />
-            </Rise>
+          {overLimit.length > 0 && (
+            <p className="text-sm font-medium text-[var(--error)]">
+              Over limit today: {overLimit.join(', ')}
+            </p>
           )}
 
           {(!hasAnyHistory || !hasTimeframeData) && (
@@ -244,16 +231,6 @@ export function OverviewPage({ data }: OverviewPageProps) {
         onSelect={setDetail}
         onClose={() => setDetail(null)}
       />
-
-      {rewardsEnabled && unlockedNames.length > 0 && (
-        <>
-          <Celebration />
-          <Snackbar
-            message={`Badge unlocked: ${unlockedNames.join(', ')}`}
-            onClose={closeUnlockNotice}
-          />
-        </>
-      )}
 
       {notice && (
         <Snackbar

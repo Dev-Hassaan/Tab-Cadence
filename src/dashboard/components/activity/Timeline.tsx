@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import { useState } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Tip } from '@/components/ui/tooltip'
 import { SiteIcon } from '../../../components/SiteIcon'
 import { formatDuration } from '../../../lib/format'
 import { OTHER_COLOR, siteColor } from '../../../lib/siteColor'
@@ -35,7 +35,6 @@ function toLanes(entries: SessionEntry[]) {
 /** One row per site, zoomed to the hours that have something in them. */
 export function Timeline({ entries }: { entries: SessionEntry[] }) {
   const reduceMotion = useReducedMotion()
-  const [hovered, setHovered] = useState<{ lane: string; entry: SessionEntry } | null>(null)
 
   const lanes = toLanes(entries)
   const first = new Date(Math.min(...entries.map((entry) => entry.start))).setMinutes(0, 0, 0)
@@ -73,14 +72,16 @@ export function Timeline({ entries }: { entries: SessionEntry[] }) {
               role="img"
               aria-label={`${lane.name}: ${formatDuration(seconds(lane.items))}. The session log lists each visit.`}
               className="relative h-4 flex-1 rounded-full bg-[var(--surface-container-highest)]"
-              onMouseLeave={() => setHovered(null)}
             >
               {lane.items.map((entry) => {
                 const color =
                   lane.name === 'Other' ? OTHER_COLOR : siteColor(mainDomain(entry.domain))
                 return (
-                  <motion.span
+                  <Tip
                     key={`${entry.start}-${entry.domain}`}
+                    content={`${entry.domain}\n${clock.format(entry.start)} to ${clock.format(entry.end)} · ${formatDuration((entry.end - entry.start) / 1000)}`}
+                  >
+                  <motion.span
                     className="absolute inset-y-0 min-w-1 rounded-full hover:z-10 hover:brightness-110"
                     style={{
                       left: `${percent(entry.start - first)}%`,
@@ -92,16 +93,10 @@ export function Timeline({ entries }: { entries: SessionEntry[] }) {
                     animate={{ scaleX: 1, scaleY: 1 }}
                     whileHover={{ scaleY: 1.4 }}
                     transition={{ duration: 0.35, delay: row * 0.04, ease: 'easeOut' }}
-                    onMouseEnter={() => setHovered({ lane: lane.name, entry })}
                   />
+                  </Tip>
                 )
               })}
-              {hovered?.lane === lane.name && (
-                <Tip
-                  entry={hovered.entry}
-                  at={percent((hovered.entry.start + hovered.entry.end) / 2 - first)}
-                />
-              )}
             </div>
           </div>
         ))}
@@ -123,21 +118,5 @@ export function Timeline({ entries }: { entries: SessionEntry[] }) {
         )}
       </CardContent>
     </Card>
-  )
-}
-
-/** Shifted by its own position, so it stays inside the track at both ends. */
-function Tip({ entry, at }: { entry: SessionEntry; at: number }) {
-  return (
-    <span
-      className="pointer-events-none absolute bottom-full z-20 mb-2 flex flex-col rounded-[var(--radius-sm)] bg-[var(--on-surface)] px-3 py-1.5 text-xs whitespace-nowrap text-[var(--surface)] tabular-nums"
-      style={{ left: `${at}%`, transform: `translateX(-${at}%)` }}
-    >
-      <span className="font-semibold">{entry.domain}</span>
-      <span>
-        {clock.format(entry.start)} to {clock.format(entry.end)} ·{' '}
-        {formatDuration((entry.end - entry.start) / 1000)}
-      </span>
-    </span>
   )
 }

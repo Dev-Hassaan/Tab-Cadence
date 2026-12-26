@@ -11,6 +11,7 @@ import { formatDuration } from '../../lib/format'
 import type { Period } from '../../lib/period'
 import { percentChange } from '../../lib/summary'
 import { GoalRing } from './GoalRing'
+import { Tip } from '../../components/ui/tooltip'
 
 export interface KpiCardsProps {
   totalSeconds: number
@@ -97,12 +98,13 @@ export function KpiCards({
             <Public className="h-4 w-4 shrink-0 fill-current" aria-hidden="true" />
           </div>
 
-          <div
-            className="truncate text-2xl leading-tight font-semibold tracking-tight text-[var(--on-surface)]"
-            title={topDomain?.domain}
-          >
-            {topDomain ? topDomain.domain : '—'}
-          </div>
+          <Tip content={topDomain?.domain}>
+            <div
+              className="truncate text-2xl leading-tight font-semibold tracking-tight text-[var(--on-surface)]"
+            >
+              {topDomain ? topDomain.domain : '—'}
+            </div>
+          </Tip>
 
           <div className="tabular-nums text-xs text-[var(--on-surface-variant)]">
             {topDomain && totalSeconds > 0

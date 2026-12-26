@@ -1,4 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion'
+import { Tip } from '../../components/ui/tooltip'
 import { formatDuration } from '../../lib/format'
 
 const RADIUS = 26
@@ -14,7 +15,8 @@ export function GoalRing({ seconds, budgetSeconds }: { seconds: number; budgetSe
     : `${formatDuration(seconds)} of today's ${formatDuration(budgetSeconds)} budget used`
 
   return (
-    <div className="relative size-16 shrink-0" role="img" aria-label={label} title={label}>
+    <Tip content={label}>
+    <div className="relative size-16 shrink-0" role="img" aria-label={label}>
       <svg viewBox="0 0 64 64" className="size-full -rotate-90">
         <circle
           cx="32"
@@ -45,5 +47,6 @@ export function GoalRing({ seconds, budgetSeconds }: { seconds: number; budgetSe
         {Math.round(share * 100)}%
       </span>
     </div>
+    </Tip>
   )
 }

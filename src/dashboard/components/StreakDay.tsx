@@ -1,6 +1,7 @@
 import { Check } from '@material-symbols-svg/react/rounded/icons/check'
 import { Close } from '@material-symbols-svg/react/rounded/icons/close'
 import { LocalFireDepartment } from '@material-symbols-svg/react/rounded/icons/local-fire-department'
+import { Tip } from '../../components/ui/tooltip'
 import { formatFullDate, parseDateKey } from '../../lib/format'
 import type { DayStatus } from '../../lib/rewards'
 
@@ -50,7 +51,8 @@ export function StreakDay({ dateKey, status, number, joinsPrevious, joinsNext }:
           : null
 
   return (
-    <div className="relative flex w-full justify-center" title={label}>
+    <Tip content={label}>
+    <div className="relative flex w-full justify-center">
       {joinsPrevious && <span className={`${band} left-0`} />}
       {joinsNext && <span className={`${band} right-0`} />}
       <span
@@ -61,5 +63,6 @@ export function StreakDay({ dateKey, status, number, joinsPrevious, joinsNext }:
         {Icon ? <Icon className="size-4 fill-current" aria-hidden="true" /> : number}
       </span>
     </div>
+    </Tip>
   )
 }

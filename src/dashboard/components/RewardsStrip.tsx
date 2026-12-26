@@ -3,14 +3,11 @@ import { Link } from 'react-router-dom'
 import { Card } from '@/components/ui/card'
 import type { Rewards } from '../../hooks/useRewards'
 import { getLocalDateKey, parseDateKey } from '../../lib/format'
-import { BadgesDialog } from './BadgesDialog'
-import { StreakCalendar } from './StreakCalendar'
 import { StreakDay } from './StreakDay'
 
 interface RewardsStripProps {
   rewards: Rewards
   hasBudget: boolean
-  overLimit: string[]
 }
 
 function currentWeek(todayKey: string): string[] {
@@ -23,7 +20,7 @@ function currentWeek(todayKey: string): string[] {
   })
 }
 
-export function RewardsStrip({ rewards, hasBudget, overLimit }: RewardsStripProps) {
+export function RewardsStrip({ rewards, hasBudget }: RewardsStripProps) {
   const { streak, badges, unlocked, statusOf, todayKey } = rewards
   const next = badges
     .filter((badge) => !unlocked[badge.id] && !badge.earnedOn)
@@ -56,11 +53,6 @@ export function RewardsStrip({ rewards, hasBudget, overLimit }: RewardsStripProp
             {hasBudget && next && ' · '}
             {next && `Next badge: ${next.name} (${next.progress}/${next.goal})`}
           </p>
-          {overLimit.length > 0 && (
-            <p className="mt-1 text-xs font-medium text-[var(--error)]">
-              Over limit today: {overLimit.join(', ')}
-            </p>
-          )}
         </div>
       </div>
 
@@ -85,11 +77,6 @@ export function RewardsStrip({ rewards, hasBudget, overLimit }: RewardsStripProp
           })}
         </ol>
       )}
-
-      <div className="flex gap-2">
-        {hasBudget && <StreakCalendar rewards={rewards} />}
-        <BadgesDialog rewards={rewards} />
-      </div>
     </Card>
   )
 }

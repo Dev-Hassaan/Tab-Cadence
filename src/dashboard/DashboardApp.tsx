@@ -1,13 +1,20 @@
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { TipLayer } from '../components/ui/tooltip'
 import { useDashboardData, type UseDashboardDataResult } from '../hooks/useDashboardData'
+import { useRewards } from '../hooks/useRewards'
+import { useSessionLog } from '../hooks/useSessionLog'
 import { ActivityPage } from './components/activity/ActivityPage'
 import { NavigationRail } from './components/NavigationRail'
 import { OverviewPage } from './components/OverviewPage'
+import { RewardsPage } from './components/RewardsPage'
 import { SettingsPage } from './components/SettingsPage'
 
 function DashboardRoutes({ data }: { data: UseDashboardDataResult }) {
   const location = useLocation()
+  // Kept here so a new badge is saved on the day it is earned, whichever page is open.
+  const { log } = useSessionLog(data.isPreviewMode, data.dailyRecords)
+  const rewards = useRewards(data, log)
 
   return (
     <AnimatePresence mode="wait" onExitComplete={() => window.scrollTo(0, 0)}>
@@ -23,6 +30,9 @@ function DashboardRoutes({ data }: { data: UseDashboardDataResult }) {
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<OverviewPage data={data} />} />
           <Route path="/activity" element={<ActivityPage data={data} />} />
+          {data.settings.rewardsEnabled && (
+            <Route path="/rewards" element={<RewardsPage data={data} rewards={rewards} />} />
+          )}
           <Route path="/settings" element={<SettingsPage data={data} />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
@@ -45,7 +55,7 @@ export function DashboardApp() {
         <div className="flex min-h-screen w-full bg-[var(--surface)] text-[var(--on-surface)]">
           <NavigationRail
             resolvedTheme={data.resolvedTheme}
-            isPreviewMode={data.isPreviewMode}
+            rewardsEnabled={data.settings.rewardsEnabled}
             onToggleTheme={handleToggleTheme}
           />
           <main className="flex-1 overflow-x-hidden px-6 py-8 md:px-10">
@@ -53,6 +63,7 @@ export function DashboardApp() {
           </main>
         </div>
       </HashRouter>
+      <TipLayer />
     </MotionConfig>
   )
 }
