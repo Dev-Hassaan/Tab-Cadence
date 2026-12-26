@@ -17,6 +17,9 @@ interface SiteDonutProps {
   animationKey: string
 }
 
+/** Lets a domain wrap after a dot instead of in the middle of a word. */
+const breakAtDots = (name: string) => name.replaceAll('.', '.\u200b')
+
 /** The donut on the dashboard and in the popup. Its middle describes the hovered site. */
 export function SiteDonut(props: SiteDonutProps) {
   const { slices, total, size, hovered, onHover, onSelect, animationKey } = props
@@ -77,15 +80,16 @@ export function SiteDonut(props: SiteDonutProps) {
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={active?.name ?? 'total'}
-            className="absolute inset-0 flex flex-col items-center justify-center px-[18%] text-center"
+            className="absolute inset-0 flex flex-col items-center justify-center text-center"
             initial={{ opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.92 }}
             transition={{ duration: 0.1 }}
           >
             {activeSite && <SiteIcon domain={activeSite} size={Math.round(size * 0.15)} />}
-            <span className="mt-1 max-w-full truncate text-xs font-medium text-[var(--on-surface-variant)]">
-              {active ? active.name : 'Total'}
+            {/* Narrower than the hole, so a long name never touches the ring. */}
+            <span className="mt-1 line-clamp-2 max-w-[54%] text-xs leading-tight font-medium break-words text-[var(--on-surface-variant)]">
+              {active ? breakAtDots(active.name) : 'Total'}
             </span>
             <span
               className={`${size < 220 ? 'text-lg' : 'text-2xl'} leading-tight font-semibold text-[var(--on-surface)] tabular-nums`}
