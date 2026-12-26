@@ -19,10 +19,6 @@ interface SiteDonutProps {
   animationKey: string
 }
 
-/** The ring's edges, as shares of half the chart's width. */
-const INNER = 0.68
-const OUTER = 0.97
-
 /** Lets a domain wrap after a dot instead of in the middle of a word. */
 const breakAtDots = (name: string) => name.replaceAll('.', '.\u200b')
 
@@ -48,14 +44,6 @@ export function SiteDonut(props: SiteDonutProps) {
         setIsOver(false)
         onHover(null)
       }}
-      // Only the ring counts: the hole and the corners of the square clear the highlight.
-      onMouseMove={(event) => {
-        const box = event.currentTarget.getBoundingClientRect()
-        const x = event.clientX - box.left - box.width / 2
-        const y = event.clientY - box.top - box.height / 2
-        const radius = Math.hypot(x, y) / (box.width / 2)
-        if (radius < INNER || radius > OUTER) onHover(null)
-      }}
       onClick={() => activeSite && onSelect?.(activeSite)}
     >
       <ChartContainer
@@ -72,8 +60,8 @@ export function SiteDonut(props: SiteDonutProps) {
             nameKey="name"
             startAngle={90}
             endAngle={-270}
-            innerRadius={`${INNER * 100}%`}
-            outerRadius={`${OUTER * 100}%`}
+            innerRadius="68%"
+            outerRadius="97%"
             cornerRadius={6}
             paddingAngle={slices.length > 1 ? 2 : 0}
             strokeWidth={0}
@@ -82,6 +70,8 @@ export function SiteDonut(props: SiteDonutProps) {
             animationDuration={450}
             animationEasing="ease-out"
             onMouseEnter={(_, index) => onHover(slices[index]?.name ?? null)}
+            // Leaving a slice for the hole, a gap or a corner clears the highlight.
+            onMouseLeave={() => onHover(null)}
           >
             {slices.map((slice) => (
               <Cell
