@@ -3,7 +3,7 @@ import { isPlainObject, normalizeDomain } from './storage'
 
 const DATE_KEY_RE = /^(\d{4})-(\d{2})-(\d{2})$/
 
-function isValidDateKey(dateKey: string): boolean {
+export function isValidDateKey(dateKey: string): boolean {
   const match = DATE_KEY_RE.exec(dateKey)
   if (!match) return false
   const year = Number(match[1])

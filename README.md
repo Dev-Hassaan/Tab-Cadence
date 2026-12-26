@@ -13,6 +13,7 @@ Everything stays on your computer inside Chrome's local storage (`chrome.storage
 - **Pauses when you step away:** Stops counting when you switch to another app, leave Chrome unfocused, stay idle past your chosen timeout (default **60 seconds**), lock the screen, or open internal browser pages (`chrome://`, `chrome-extension://`, `edge://`, `about:`, and new tab pages). Time while Chrome was closed or the computer slept is never counted.
 - **Counts watching:** A video in the tab you are on keeps counting even if you do not touch the mouse.
 - **Records listening separately:** Sound from other tabs (music in the background) is stored on its own and never added to active time.
+- **Keeps a session log:** Each finished session saves the site name, start, end, and why it ended. Never full addresses or page titles. Auto-delete, Clear All History, and backups all include it.
 - **Counts visits fairly:** A new visit means you changed site, or came back after 5 minutes or more. Switching to another app and back does not add one.
 - **Splits late-night browsing by local day:** Uses your computer's local date (`YYYY-MM-DD`, not UTC) and splits sessions cleanly across midnight so yesterday and today both stay accurate.
 - **Shows today at a glance:** Displays a live-ticking daily timer, an active-site pill with the current session timer, an interactive donut chart (top 5 sites + "Other"), and a site list you can sort by **Time**, **Visits**, or **Name**.
@@ -32,6 +33,7 @@ Everything stays on your computer inside Chrome's local storage (`chrome.storage
 - **Appearance:** Choose **System** (follows your computer's light/dark setting), **Light**, or **Dark**.
 - **Data & Backup (100% Local):**
   - **Auto-Prune Old Data:** Choose **Keep Forever**, **90 Days**, or **1 Year** to clean up older days automatically on local midnight rollover.
+  - **Space Used:** Shows how much of Chrome's 10 MB local storage is used, warns at 80%, and tells you if a save fails (the toolbar icon also shows `!`).
   - **Export JSON:** Downloads a local backup file named `tab-cadence-backup-YYYY-MM-DD.json`.
   - **Import JSON:** Validates a backup file and safely merges your saved history (and optional settings) without double-counting days you already have.
   - **Clear All History:** Asks for confirmation in a dialog before wiping all saved daily records.
@@ -130,6 +132,9 @@ src/hooks/useDashboardData.ts      ← Dashboard hook (1s live timer + message h
 | `doc/` | Technical notes, improvement plans, and Phase 1 / Phase 2 PR plans |
 | `src/types/tracking.ts` | Shared TypeScript types (`TrackingSettings`, `ThemePreference`, `StorageSchema`, `RuntimeMessage`) |
 | `src/styles/tokens.css` | M3 Google Blue (`#1A73E8`) light/dark tokens, popup-scoped `400px` width rule, and `--heatmap-0`..`--heatmap-4` shades |
+| `src/lib/sessionLog.ts` | Read-only loader for the session log |
+| `src/hooks/useStorageStatus.ts` | Space used and last save error |
+| `src/dashboard/components/StorageUsage.tsx` | Storage bar and save warnings in Settings |
 | `src/lib/liveTime.ts` | Seconds to add on screen for a running session |
 | `tests/` | `vitest` tests with a fake `chrome` object |
 | `src/lib/utils.ts` | `cn` class-name helper used by `shadcn/ui` components |
@@ -138,6 +143,7 @@ src/hooks/useDashboardData.ts      ← Dashboard hook (1s live timer + message h
 | `src/background/tracker.ts` | Decides which tab is being used or heard, and starts and ends sessions |
 | `src/background/sessions.ts` | Adds elapsed time to daily totals and drops long gaps |
 | `src/background/time.ts` | Local date keys, midnight splitting, and time limits |
+| `src/background/backupSessions.ts` | Checks and merges the session log from a backup |
 | `src/background/storage.ts` | Background-only defaults, settings sanitization, domain exclusion matching, retention pruning, reads and writes |
 | `src/background/backup.ts` | Background-only JSON import validation and idempotent record merging |
 | `src/hooks/useLiveStats.ts` | Read-only popup storage subscriber with 1s live tick and theme preference support |
@@ -206,7 +212,10 @@ Daily buckets are keyed by local-timezone `YYYY-MM-DD` strings so browsing near 
     "trackListening": true
   },
   "listeningSession": null,
-  "lastVisit": { "domain": "github.com", "endedAt": 1797863700000 }
+  "lastVisit": { "domain": "github.com", "endedAt": 1797863700000 },
+  "sessions:2026-12-21": [
+    { "domain": "github.com", "start": 1797863100000, "end": 1797863700000, "type": "active", "reason": "switched" }
+  ]
 }
 ```
 

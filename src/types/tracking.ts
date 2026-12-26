@@ -23,7 +23,31 @@ export interface ListeningSession {
   tabId: number
   sessionStartTimestamp: number
   lastTickTimestamp: number
+  logStart?: number
+  logSeconds?: number
 }
+
+export type EndReason =
+  | 'switched'
+  | 'idle'
+  | 'locked'
+  | 'unfocused'
+  | 'paused'
+  | 'left'
+  | 'stopped'
+  | 'midnight'
+  | 'closed'
+
+/** One finished session, stored under `sessions:YYYY-MM-DD`. Domains only, never URLs. */
+export interface SessionEntry {
+  domain: string
+  start: number
+  end: number
+  type: 'active' | 'listening'
+  reason: EndReason
+}
+
+export type SessionLog = Record<string, SessionEntry[]>
 
 /** The last active site and when it ended, used to decide what counts as a new visit. */
 export interface LastVisit {
@@ -38,6 +62,9 @@ export interface ActiveSession {
   sessionStartTimestamp: number | null
   lastTickTimestamp: number | null
   isPaused: boolean
+  /** Start and length of the log entry being built (it restarts at midnight). */
+  logStart?: number
+  logSeconds?: number
 }
 
 export type ThemePreference = 'system' | 'light' | 'dark'
@@ -76,5 +103,6 @@ export type RuntimeMessage =
       type: 'IMPORT_DATA'
       dailyRecords: Record<string, DailyRecord>
       settings?: Partial<TrackingSettings>
+      sessions?: SessionLog
     }
   | { type: 'CLEAR_HISTORY' }

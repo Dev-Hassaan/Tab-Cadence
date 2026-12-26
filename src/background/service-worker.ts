@@ -7,10 +7,13 @@ import {
   isPlainObject,
   normalizeThemePreference,
   readStorage,
+  removeSessions,
+  saveToStorage,
   sanitizeSettings,
   writeStorage,
 } from './storage'
 import { getLocalDateKey } from './time'
+import { mergeSessions, validateImportSessions } from './backupSessions'
 import { applyRetention, enqueue, startFresh, syncTracking, watchPopup } from './tracker'
 
 const FLUSH_ALARM_NAME = 'tab-cadence-flush'
@@ -37,7 +40,8 @@ async function ensureFlushAlarm(): Promise<void> {
 }
 
 function syncSoon(): void {
-  void enqueue(() => syncTracking(Date.now()))
+  // A failed save is already reported by the writer, so there is nothing more to do here.
+  enqueue(() => syncTracking(Date.now())).catch(() => {})
 }
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -47,7 +51,7 @@ chrome.runtime.onInstalled.addListener(() => {
 
 chrome.runtime.onStartup.addListener(() => {
   void ensureFlushAlarm()
-  void enqueue(() => startFresh(Date.now()))
+  enqueue(() => startFresh(Date.now())).catch(() => {})
 })
 
 chrome.tabs.onActivated.addListener(syncSoon)
@@ -96,7 +100,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
       return false
     }
     enqueue(async () => {
-      await chrome.storage.local.set({ theme: nextTheme })
+      await saveToStorage({ theme: nextTheme })
       return { ok: true, theme: nextTheme }
     })
       .then((result) => sendResponse(result))
@@ -120,7 +124,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
         chrome.idle.setDetectionInterval(next.idleTimeoutSeconds)
       }
       if (next.retentionDays !== null && next.retentionDays !== prev.retentionDays) {
-        applyRetention(storage, now)
+        await applyRetention(storage, now)
       }
 
       await writeStorage(storage, true)
@@ -137,6 +141,8 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
     enqueue(async () => {
       const validation = validateImportDailyRecords(message.dailyRecords)
       if (!validation.ok) return validation
+      const log = validateImportSessions(message.sessions)
+      if (!log.ok) return log
 
       const storage = await readStorage()
       const prevIdle = storage.settings.idleTimeoutSeconds
@@ -151,6 +157,8 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
         }
       }
 
+      // Sessions go first: they are only additions, and re-importing skips repeats.
+      await mergeSessions(log.sessions)
       await writeStorage(storage, settingsUpdated)
       return { ok: true, importedDays: validation.importedDays }
     })
@@ -161,7 +169,8 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
 
   if (message.type === 'CLEAR_HISTORY') {
     enqueue(async () => {
-      await chrome.storage.local.set({
+      await removeSessions(() => true)
+      await saveToStorage({
         dailyRecords: {},
         activeSession: { ...EMPTY_SESSION },
         listeningSession: null,

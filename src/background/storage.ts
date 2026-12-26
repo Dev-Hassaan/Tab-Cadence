@@ -3,11 +3,15 @@ import type {
   DailyRecord,
   LastVisit,
   ListeningSession,
+  SessionEntry,
+  SessionLog,
   StorageSchema,
   ThemePreference,
   TrackingSettings,
 } from '../types/tracking'
 import { getLocalDateKey } from './time'
+
+export const SESSIONS_PREFIX = 'sessions:'
 
 export const DEFAULT_SETTINGS: TrackingSettings = {
   idleTimeoutSeconds: 60,
@@ -34,6 +38,8 @@ export interface BackgroundStorage extends StorageSchema {
   settings: TrackingSettings
   listeningSession: ListeningSession | null
   lastVisit: LastVisit | null
+  /** Finished sessions not yet written. */
+  pendingLog: SessionEntry[]
 }
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -137,6 +143,14 @@ export function sanitizeSettings(
   return next
 }
 
+/** The oldest day auto-delete keeps. */
+export function retentionCutoffKey(retentionDays: number, now = Date.now()): string {
+  const cutoff = new Date(now)
+  cutoff.setHours(0, 0, 0, 0)
+  cutoff.setDate(cutoff.getDate() - retentionDays)
+  return getLocalDateKey(cutoff)
+}
+
 export function pruneOldRecords(
   dailyRecords: Record<string, DailyRecord>,
   retentionDays: 90 | 365 | null,
@@ -144,11 +158,7 @@ export function pruneOldRecords(
 ): boolean {
   if (retentionDays === null) return false
 
-  const cutoff = new Date(now)
-  cutoff.setHours(0, 0, 0, 0)
-  cutoff.setDate(cutoff.getDate() - retentionDays)
-  const cutoffKey = getLocalDateKey(cutoff)
-
+  const cutoffKey = retentionCutoffKey(retentionDays, now)
   let pruned = false
   for (const dateKey of Object.keys(dailyRecords)) {
     if (DATE_KEY_RE.test(dateKey) && dateKey < cutoffKey) {
@@ -194,7 +204,56 @@ export async function readStorage(): Promise<BackgroundStorage> {
     settings: sanitizeSettings(raw.settings, DEFAULT_SETTINGS),
     listeningSession: (raw.listeningSession as ListeningSession | null | undefined) ?? null,
     lastVisit: (raw.lastVisit as LastVisit | null | undefined) ?? null,
+    pendingLog: [],
   }
+}
+
+export async function readSessions(dateKeys: string[]): Promise<SessionLog> {
+  const keys = dateKeys.map((dateKey) => SESSIONS_PREFIX + dateKey)
+  const raw = await chrome.storage.local.get(keys)
+  return Object.fromEntries(
+    dateKeys.map((dateKey) => [
+      dateKey,
+      (raw[SESSIONS_PREFIX + dateKey] as SessionEntry[] | undefined) ?? [],
+    ]),
+  )
+}
+
+/** Removes the log for every day `shouldRemove` picks. */
+export async function removeSessions(shouldRemove: (dateKey: string) => boolean): Promise<void> {
+  const keys = Object.keys(await chrome.storage.local.get(null)).filter(
+    (key) => key.startsWith(SESSIONS_PREFIX) && shouldRemove(key.slice(SESSIONS_PREFIX.length)),
+  )
+  if (keys.length > 0) await chrome.storage.local.remove(keys)
+}
+
+// Unknown after a worker restart, so the first good save clears any old warning.
+let saveFailed: boolean | null = null
+
+async function reportSave(error: unknown): Promise<void> {
+  const failed = error !== null
+  if (!failed && saveFailed === false) return
+  saveFailed = failed
+
+  if (failed) {
+    const message = error instanceof Error ? error.message : String(error)
+    await chrome.storage.session.set({ saveError: { message, at: Date.now() } })
+    await chrome.action.setBadgeBackgroundColor({ color: '#d93025' })
+  } else {
+    await chrome.storage.session.remove('saveError')
+  }
+  await chrome.action.setBadgeText({ text: failed ? '!' : '' })
+}
+
+/** The one way to save: a failure (usually a full quota) is shown to the user. */
+export async function saveToStorage(payload: Record<string, unknown>): Promise<void> {
+  try {
+    await chrome.storage.local.set(payload)
+  } catch (error) {
+    await reportSave(error)
+    throw error
+  }
+  await reportSave(null)
 }
 
 export async function writeStorage(
@@ -210,5 +269,16 @@ export async function writeStorage(
   if (includeSettings) {
     payload.settings = storage.settings
   }
-  await chrome.storage.local.set(payload)
+
+  if (storage.pendingLog.length > 0) {
+    const dateKeys = storage.pendingLog.map((entry) => getLocalDateKey(new Date(entry.start)))
+    const log = await readSessions([...new Set(dateKeys)])
+    storage.pendingLog.forEach((entry, index) => log[dateKeys[index]].push(entry))
+    for (const [dateKey, entries] of Object.entries(log)) {
+      payload[SESSIONS_PREFIX + dateKey] = entries
+    }
+  }
+
+  await saveToStorage(payload)
+  storage.pendingLog = []
 }

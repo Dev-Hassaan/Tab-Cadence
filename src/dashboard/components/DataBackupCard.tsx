@@ -34,7 +34,10 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { UseDashboardDataResult } from '../../hooks/useDashboardData'
-import type { DailyRecord, TrackingSettings } from '../../types/tracking'
+import { useStorageStatus } from '../../hooks/useStorageStatus'
+import { readSessionLog } from '../../lib/sessionLog'
+import type { DailyRecord, SessionLog, TrackingSettings } from '../../types/tracking'
+import { StorageUsage } from './StorageUsage'
 
 interface DataBackupCardProps {
   data: UseDashboardDataResult
@@ -74,15 +77,18 @@ export function DataBackupCard({ data }: DataBackupCardProps) {
   const [clearDialogOpen, setClearDialogOpen] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  const storageStatus = useStorageStatus(rawDailyRecords)
+
   const retentionValue = toRetentionOption(settings.retentionDays)
   const dayCount = Object.keys(rawDailyRecords).length
 
-  const handleExport = () => {
+  const handleExport = async () => {
     const today = getLocalDateKey()
     const payload = {
       exportedAt: new Date().toISOString(),
-      version: 1,
+      version: 2,
       dailyRecords: rawDailyRecords,
+      sessions: data.isPreviewMode ? {} : await readSessionLog(),
       settings,
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
@@ -122,6 +128,7 @@ export function DataBackupCard({ data }: DataBackupCardProps) {
       const result = await data.importData(
         parsed.dailyRecords as Record<string, DailyRecord>,
         nextSettings,
+        parsed.sessions as SessionLog | undefined,
       )
       if (!result.ok) {
         setBackupFeedback({
@@ -176,7 +183,7 @@ export function DataBackupCard({ data }: DataBackupCardProps) {
           <div className="space-y-0.5">
             <p className="text-sm font-medium text-[var(--on-surface)]">Auto-Prune Old Data</p>
             <p className="text-xs text-[var(--on-surface-variant)]">
-              Automatically remove daily records older than this window.
+              Automatically remove history older than this window.
             </p>
           </div>
           <Select
@@ -200,6 +207,8 @@ export function DataBackupCard({ data }: DataBackupCardProps) {
           </Select>
         </div>
 
+        <StorageUsage status={storageStatus} />
+
         <div className="flex flex-wrap items-center justify-between gap-3 py-4">
           <div className="space-y-0.5">
             <p className="text-sm font-medium text-[var(--on-surface)]">JSON Backup</p>
@@ -211,7 +220,7 @@ export function DataBackupCard({ data }: DataBackupCardProps) {
             <Button
               type="button"
               variant="outline"
-              onClick={handleExport}
+              onClick={() => void handleExport()}
               className="h-9 rounded-[var(--radius-full)] px-4"
             >
               <Download className="size-4 fill-current" aria-hidden="true" />

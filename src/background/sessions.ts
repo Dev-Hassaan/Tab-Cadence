@@ -1,8 +1,47 @@
+import type { EndReason, SessionEntry } from '../types/tracking'
 import { type BackgroundStorage, EMPTY_SESSION, ensureDailyRecord } from './storage'
-import { type DayChunk, MAX_GAP_MS, splitByDay } from './time'
+import { type DayChunk, getLocalDateKey, MAX_GAP_MS, splitByDay } from './time'
 
 interface TimedSession {
+  domain: string | null
   lastTickTimestamp: number | null
+  logStart?: number
+  logSeconds?: number
+}
+
+/** Turns the entry being built into a finished log entry. */
+function closeEntry(
+  storage: BackgroundStorage,
+  session: TimedSession,
+  type: SessionEntry['type'],
+  reason: EndReason,
+): void {
+  const { domain, logStart, logSeconds } = session
+  if (!domain || logStart === undefined || !logSeconds) return
+  storage.pendingLog.push({
+    domain,
+    start: logStart,
+    end: logStart + logSeconds * 1000,
+    type,
+    reason,
+  })
+  session.logSeconds = 0
+}
+
+/** Adds a chunk to the entry being built, starting a new entry on a new day. */
+function logChunk(
+  storage: BackgroundStorage,
+  session: TimedSession,
+  type: SessionEntry['type'],
+  chunk: DayChunk,
+): void {
+  if (session.logStart !== undefined && session.logSeconds) {
+    if (getLocalDateKey(new Date(session.logStart)) !== chunk.dateKey) {
+      closeEntry(storage, session, type, 'midnight')
+    }
+  }
+  if (!session.logSeconds) session.logStart = chunk.startMs
+  session.logSeconds = (session.logSeconds ?? 0) + chunk.seconds
 }
 
 /**
@@ -21,7 +60,8 @@ function advance(session: TimedSession, now: number, snapToNow: boolean): DayChu
   return splitByDay(last, seconds)
 }
 
-export function endActive(storage: BackgroundStorage): void {
+export function endActive(storage: BackgroundStorage, reason: EndReason): void {
+  closeEntry(storage, storage.activeSession, 'active', reason)
   const { domain, lastTickTimestamp } = storage.activeSession
   if (domain && lastTickTimestamp !== null) {
     storage.lastVisit = { domain, endedAt: lastTickTimestamp }
@@ -29,7 +69,10 @@ export function endActive(storage: BackgroundStorage): void {
   storage.activeSession = { ...EMPTY_SESSION }
 }
 
-export function endListening(storage: BackgroundStorage): void {
+export function endListening(storage: BackgroundStorage, reason: EndReason): void {
+  if (storage.listeningSession) {
+    closeEntry(storage, storage.listeningSession, 'listening', reason)
+  }
   storage.listeningSession = null
 }
 
@@ -42,11 +85,12 @@ export function flushActive(storage: BackgroundStorage, now: number, snapToNow: 
   const before = session.lastTickTimestamp
   const chunks = advance(session, now, snapToNow)
   if (chunks === 'gap') {
-    endActive(storage)
+    endActive(storage, 'closed')
     return true
   }
 
   for (const chunk of chunks) {
+    logChunk(storage, session, 'active', chunk)
     const record = ensureDailyRecord(storage.dailyRecords, chunk.dateKey)
     // A day that has time always has at least one visit, even past midnight.
     record.domains[domain] ??= { domain, seconds: 0, visits: 1, lastVisited: now }
@@ -70,11 +114,12 @@ export function flushListening(
   const before = session.lastTickTimestamp
   const chunks = advance(session, now, snapToNow)
   if (chunks === 'gap') {
-    endListening(storage)
+    endListening(storage, 'closed')
     return true
   }
 
   for (const chunk of chunks) {
+    logChunk(storage, session, 'listening', chunk)
     const record = ensureDailyRecord(storage.dailyRecords, chunk.dateKey)
     record.listening ??= { totalSeconds: 0, domains: {} }
     record.listening.totalSeconds += chunk.seconds

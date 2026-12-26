@@ -3,6 +3,7 @@ import { createMockDashboardData } from '../data/mockStats'
 import type {
   ActiveSession,
   DailyRecord,
+  SessionLog,
   ThemeMode,
   ThemePreference,
   TrackingSettings,
@@ -99,6 +100,7 @@ export interface UseDashboardDataResult {
   importData: (
     dailyRecords: Record<string, DailyRecord>,
     settings?: Partial<TrackingSettings>,
+    sessions?: SessionLog,
   ) => Promise<ImportDataResult>
   clearHistory: () => Promise<SimpleActionResult>
   setTheme: (theme: ThemePreference) => Promise<SimpleActionResult>
@@ -310,6 +312,7 @@ export function useDashboardData(): UseDashboardDataResult {
     async (
       incomingRecords: Record<string, DailyRecord>,
       incomingSettings?: Partial<TrackingSettings>,
+      incomingSessions?: SessionLog,
     ): Promise<ImportDataResult> => {
       if (isPreviewMode) {
         setRawDailyRecords((prev) => ({ ...prev, ...incomingRecords }))
@@ -323,6 +326,7 @@ export function useDashboardData(): UseDashboardDataResult {
         type: 'IMPORT_DATA',
         dailyRecords: incomingRecords,
         settings: incomingSettings,
+        sessions: incomingSessions,
       })) as ImportDataResult | undefined
 
       return response ?? { ok: false, error: 'No response from background worker.' }
