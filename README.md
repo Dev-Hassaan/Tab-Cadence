@@ -27,7 +27,7 @@ Everything stays on your computer inside Chrome's local storage (`chrome.storage
 - **Daily Activity Bar Chart:** Daily active time for the chosen period (on **Today**, today next to the 6 days before, with today's total), with a dashed line for the daily average. Days with nothing tracked are left out of the average.
 - **Top Sites:** A large donut of your top 5 sites plus **Other**, with a list beside it. Point at a slice or a row to see its time and share in the middle, with the site's name on a card by the pointer; click it for the site's trend.
 - **Activity Heatmap:** Shows the last 12 months, last 6 months, or a calendar year, shaded in 4 tones of Google Blue, with date and time readouts on hover or focus. It is one Tab stop; arrow keys move between days.
-- **Sortable Domain Table:** Search, sort by **Domain**, **Time**, **Visits** or **Avg / Visit**, see rise and fall against the previous period, and exclude any site in one click, with **Undo**. **Group subdomains** (on by default) puts `docs.google.com` under `google.com` with rows you can expand; the donut and top site follow it.
+- **Sortable Domain Table:** Ten sites a page. Search, sort by **Domain**, **Time**, **Visits** or **Avg / Visit**, see rise and fall against the previous period, and exclude any site in one click, with **Undo**. **Group subdomains** (on by default) puts `docs.google.com` under `google.com` with rows you can expand; the donut and top site follow it.
 - **Consistent and calm:** Each site keeps the same color everywhere. Cards rise in, numbers count up and charts grow when you open a page or change the period, never on the live timer. **Reduce Motion** turns this off.
 
 ### Goals, Streaks & Badges
@@ -221,6 +221,7 @@ src/hooks/useDashboardData.ts      ← Dashboard hook (1s live timer + message h
 | `src/dashboard/components/TopSitesDonut.tsx` | Top 5 + "Other" Recharts donut chart with center total and side legend |
 | `src/dashboard/components/ActivityHeatmap.tsx` | Tonal Google Blue heatmap with hover, focus, and arrow keys |
 | `src/dashboard/components/DomainTable.tsx` | Sortable, searchable `@tanstack/react-table` breakdown with Group subdomains switch and quick Exclude button |
+| `src/dashboard/components/domainColumns.tsx`, `TablePager.tsx` | The domain table's columns and its page buttons |
 | `src/dashboard/components/SettingsPage.tsx` | Single-column settings layout for Tracking & Idle, Excluded Domains, and Appearance |
 | `src/dashboard/components/DataBackupCard.tsx` | Auto-Prune setting, JSON Export/Import with feedback, and Clear All History confirmation dialog |
 

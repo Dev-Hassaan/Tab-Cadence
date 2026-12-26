@@ -222,6 +222,7 @@ export function OverviewPage({ data, rewards }: OverviewPageProps) {
           <Reveal show={hasTimeframeData}>
             <Rise order={5}>
             <DomainTable
+              periodKey={period.key}
               sites={summary.sites}
               previousSites={previous.sites}
               totalSeconds={summary.totalSeconds}

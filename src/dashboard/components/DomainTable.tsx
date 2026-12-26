@@ -1,20 +1,10 @@
-import { AnimatePresence } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowDownward } from '@material-symbols-svg/react/rounded/icons/arrow-downward'
 import { ArrowUpward } from '@material-symbols-svg/react/rounded/icons/arrow-upward'
-import { ChevronRight } from '@material-symbols-svg/react/rounded/icons/chevron-right'
 import { Search } from '@material-symbols-svg/react/rounded/icons/search'
 import { SearchOff } from '@material-symbols-svg/react/rounded/icons/search-off'
 import { UnfoldMore } from '@material-symbols-svg/react/rounded/icons/unfold-more'
-import {
-  createColumnHelper,
-  createSortedRowModel,
-  rowSortingFeature,
-  sortFn_alphanumeric,
-  sortFn_basic,
-  tableFeatures,
-  useTable,
-  type SortingState,
-} from '@tanstack/react-table'
+import { useTable, type SortingState } from '@tanstack/react-table'
 import { Fragment, useMemo, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import {
@@ -33,17 +23,18 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { formatDuration } from '../../lib/format'
-import { siteColor } from '../../lib/siteColor'
 import type { SiteRow } from '../../lib/summary'
-import { ChangeBadge } from './ChangeBadge'
-import { ExcludeButton, SubdomainRow, withAverage } from './SubdomainRow'
-import { Tip } from '../../components/ui/tooltip'
+import { Reveal } from '../../components/motion/Reveal'
+import { tableConfig, useDomainColumns, type DomainRow } from './domainColumns'
+import { SubdomainRow, withAverage } from './SubdomainRow'
+import { TablePager } from './TablePager'
 
 export interface DomainTableProps {
   sites: SiteRow[]
   previousSites: SiteRow[]
   totalSeconds: number
+  /** Changes with the chosen period, which sends the table back to page 1. */
+  periodKey: string
   group: boolean
   onGroupChange: (group: boolean) => void
   onSelectSite: (domain: string) => void
@@ -51,25 +42,17 @@ export interface DomainTableProps {
   activeDomain?: string | null
 }
 
-interface DomainRow extends SiteRow {
-  avgSeconds: number
-}
+const PAGE_SIZE = 10
+/** The height of one site row, used to keep the pager still on a short last page. */
+const ROW_HEIGHT = 53
 
-const tableConfig = tableFeatures({
-  rowSortingFeature,
-  sortedRowModel: createSortedRowModel(),
-  sortFns: {
-    alphanumeric: sortFn_alphanumeric,
-    basic: sortFn_basic,
-  },
-})
-
-const columnHelper = createColumnHelper<typeof tableConfig, DomainRow>()
+const FadingBody = motion.create(TableBody)
 
 export function DomainTable({
   sites,
   previousSites,
   totalSeconds,
+  periodKey,
   group,
   onGroupChange,
   onSelectSite,
@@ -115,135 +98,31 @@ export function DomainTable({
 
   const denominator = Math.max(1, totalSeconds)
 
-  const columns = useMemo(
-    () =>
-      columnHelper.columns([
-        columnHelper.accessor('domain', {
-          header: 'Domain',
-          sortFn: 'alphanumeric',
-          cell: (info) => {
-            const domain = info.getValue()
-            const { children } = info.row.original
-            const isOpen = expanded.has(domain)
-            const isActive =
-              activeDomain === domain || children.some((child) => child.domain === activeDomain)
-            return (
-              <div className="flex min-w-0 items-center gap-2">
-                {children.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => toggle(domain)}
-                    aria-expanded={isOpen}
-                    aria-label={`${isOpen ? 'Hide' : 'Show'} subdomains of ${domain}`}
-                    className="-ml-1 cursor-pointer rounded-[var(--radius-full)] p-0.5 text-[var(--on-surface-variant)] hover:bg-[var(--surface-container-high)]"
-                  >
-                    <ChevronRight
-                      className={`size-4 fill-current transition-transform ${isOpen ? 'rotate-90' : ''}`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                ) : (
-                  <span className="-ml-1 w-5 shrink-0" />
-                )}
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-[var(--radius-full)]"
-                  style={{ backgroundColor: siteColor(domain) }}
-                  aria-hidden="true"
-                />
-                <Tip content={`See the trend for ${domain}`}>
-                  <button
-                    type="button"
-                    onClick={() => onSelectSite(domain)}
-                    className="max-w-[140px] cursor-pointer truncate text-left font-medium text-[var(--on-surface)] hover:underline md:max-w-[260px]"
-                  >
-                    {domain}
-                  </button>
-                </Tip>
-                {isActive && (
-                  <Tip content="Currently active">
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-[var(--radius-full)] bg-[var(--tertiary)]"
-                      aria-label="Currently active"
-                    />
-                  </Tip>
-                )}
-              </div>
-            )
-          },
-        }),
-        columnHelper.accessor('seconds', {
-          header: 'Time',
-          sortFn: 'basic',
-          sortDescFirst: true,
-          cell: (info) => {
-            const seconds = info.getValue()
-            const share = Math.min(100, Math.round((seconds / denominator) * 100))
-            return (
-              <div className="flex min-w-[96px] flex-col gap-1 md:min-w-[168px]">
-                <div className="tabular-nums flex items-center justify-between gap-3 text-xs">
-                  <span className="font-medium text-[var(--on-surface)]">
-                    {formatDuration(seconds)}
-                  </span>
-                  <span className="flex items-center gap-2 text-[var(--on-surface-variant)]">
-                    {canCompare && (
-                      <ChangeBadge
-                        seconds={seconds}
-                        previous={previousSeconds.get(info.row.original.domain) ?? 0}
-                      />
-                    )}
-                    {share}%
-                  </span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-[var(--radius-full)] bg-[var(--surface-container-high)]">
-                  <div
-                    className="h-full rounded-[var(--radius-full)] bg-[var(--primary)] transition-[width] duration-300"
-                    style={{ width: `${Math.max(seconds > 0 ? 2 : 0, share)}%` }}
-                  />
-                </div>
-              </div>
-            )
-          },
-        }),
-        columnHelper.accessor('visits', {
-          header: 'Visits',
-          sortFn: 'basic',
-          sortDescFirst: true,
-          cell: (info) => (
-            <span className="tabular-nums text-[var(--on-surface)]">
-              {info.getValue()}
-            </span>
-          ),
-        }),
-        columnHelper.accessor('avgSeconds', {
-          header: 'Avg / Visit',
-          sortFn: 'basic',
-          sortDescFirst: true,
-          cell: (info) => (
-            <span className="tabular-nums text-[var(--on-surface-variant)]">
-              {formatDuration(info.getValue())}
-            </span>
-          ),
-        }),
-        columnHelper.display({
-          id: 'exclude',
-          header: 'Exclude',
-          enableSorting: false,
-          cell: (info) => {
-            return (
-              <ExcludeButton domain={info.row.original.domain} onExclude={onExcludeDomain} />
-            )
-          },
-        }),
-      ]),
-    [activeDomain, denominator, expanded, onExcludeDomain, onSelectSite, canCompare, previousSeconds],
-  )
+  const columns = useDomainColumns({
+    activeDomain,
+    denominator,
+    expanded,
+    onToggle: toggle,
+    onExcludeDomain,
+    onSelectSite,
+    canCompare,
+    previousSeconds,
+  })
+
+  // A page number only counts for the list it was chosen in. A new search, order,
+  // period or grouping starts over, while live updates leave the page alone.
+  const listKey = JSON.stringify([periodKey, normalizedQuery, sorting, group])
+  const [page, setPage] = useState({ listKey, index: 0 })
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
+  const pageIndex = page.listKey === listKey ? Math.min(page.index, pageCount - 1) : 0
 
   const table = useTable({
     features: tableConfig,
     columns,
     data: rows,
-    state: { sorting },
+    state: { sorting, pagination: { pageIndex, pageSize: PAGE_SIZE } },
     onSortingChange: setSorting,
+    autoResetPageIndex: false,
   })
 
   const visibleRows = table.getRowModel().rows
@@ -256,7 +135,7 @@ export function DomainTable({
             Tracked Domains
           </CardTitle>
           <CardDescription className="text-xs text-[var(--on-surface-variant)]">
-            {visibleRows.length} {visibleRows.length === 1 ? 'domain' : 'domains'} shown
+            {rows.length} {rows.length === 1 ? 'domain' : 'domains'} shown
           </CardDescription>
         </div>
 
@@ -368,7 +247,14 @@ export function DomainTable({
               ))}
             </TableHeader>
 
-            <TableBody>
+            <AnimatePresence mode="wait" initial={false}>
+            <FadingBody
+              key={pageIndex}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.12 }}
+            >
               {visibleRows.map((row) => (
                 <Fragment key={row.id}>
                 <TableRow
@@ -407,9 +293,22 @@ export function DomainTable({
                 </AnimatePresence>
                 </Fragment>
               ))}
-            </TableBody>
+              {pageCount > 1 && visibleRows.length < PAGE_SIZE && (
+                <tr aria-hidden="true" style={{ height: (PAGE_SIZE - visibleRows.length) * ROW_HEIGHT }} />
+              )}
+            </FadingBody>
+            </AnimatePresence>
           </Table>
         )}
+        <Reveal show={pageCount > 1}>
+          <TablePager
+            pageIndex={pageIndex}
+            pageCount={pageCount}
+            pageSize={PAGE_SIZE}
+            total={rows.length}
+            onPageChange={(index) => setPage({ listKey, index })}
+          />
+        </Reveal>
       </CardContent>
     </Card>
   )
