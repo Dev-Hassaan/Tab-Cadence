@@ -1,3 +1,4 @@
+import { Reveal } from '../../components/motion/Reveal'
 import { Add } from '@material-symbols-svg/react/rounded/icons/add'
 import { Close } from '@material-symbols-svg/react/rounded/icons/close'
 import { Trophy } from '@material-symbols-svg/react/rounded/icons/trophy'
@@ -128,11 +129,13 @@ export function GoalsCard({ data }: { data: UseDashboardDataResult }) {
               Add
             </Button>
           </form>
+          <Reveal show={Boolean(error)}>
           {error && (
             <p role="alert" className="text-xs font-medium text-[var(--error)]">
               {error}
             </p>
           )}
+          </Reveal>
           {Object.keys(siteLimits).length > 0 && (
             <ul className="flex flex-wrap gap-2" aria-label="Site limits">
               {Object.entries(siteLimits).map(([domain, limit]) => (

@@ -1,3 +1,4 @@
+import { Reveal } from '../../components/motion/Reveal'
 import { Add } from '@material-symbols-svg/react/rounded/icons/add'
 import { Block } from '@material-symbols-svg/react/rounded/icons/block'
 import { Close } from '@material-symbols-svg/react/rounded/icons/close'
@@ -232,11 +233,13 @@ export function SettingsPage({ data }: SettingsPageProps) {
             </Button>
           </form>
 
+          <Reveal show={Boolean(domainError)}>
           {domainError && (
             <p role="alert" className="text-xs font-medium text-[var(--error)]">
               {domainError}
             </p>
           )}
+          </Reveal>
 
           {settings.excludedDomains.length === 0 ? (
             <p className="text-xs text-[var(--on-surface-variant)]">No domains excluded yet.</p>

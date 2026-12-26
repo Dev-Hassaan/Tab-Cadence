@@ -1,3 +1,4 @@
+import { Reveal } from '../../components/motion/Reveal'
 import { Error as ErrorIcon } from '@material-symbols-svg/react/rounded/icons/error'
 import { Warning } from '@material-symbols-svg/react/rounded/icons/warning'
 import type { StorageStatus } from '../../hooks/useStorageStatus'
@@ -49,12 +50,14 @@ export function StorageUsage({ status }: { status: StorageStatus }) {
           style={{ width: `${Math.max(share * 100, 1)}%` }}
         />
       </div>
+      <Reveal show={Boolean(isNearlyFull)}>
       {isNearlyFull && (
         <p className="flex items-center gap-2 text-xs font-medium text-[var(--error)]">
           <Warning className="size-4 shrink-0 fill-current" aria-hidden="true" />
           Storage is nearly full. Export a backup and turn on Auto-Prune Old Data.
         </p>
       )}
+      </Reveal>
       {status.saveError && <SaveErrorNotice message={status.saveError} />}
     </div>
   )

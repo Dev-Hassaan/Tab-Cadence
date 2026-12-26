@@ -3,6 +3,7 @@ import { useLiveStats } from '../hooks/useLiveStats'
 import { DomainList } from './components/DomainList'
 import { Header } from './components/Header'
 import { SummaryCard } from './components/SummaryCard'
+import { usePopupStreak } from './components/usePopupStreak'
 import { TipLayer } from '../components/ui/tooltip'
 
 export function Popup() {
@@ -16,7 +17,7 @@ export function Popup() {
     toggleTheme,
   } = useLiveStats()
 
-  const domainCount = Object.keys(displayTodayStats.domains).length
+  const streak = usePopupStreak(isPreviewMode)
 
   return (
     <MotionConfig reducedMotion="user">
@@ -40,7 +41,7 @@ export function Popup() {
                 totalSeconds={displayTodayStats.totalSeconds}
                 activeDomain={liveState.activeDomain}
                 currentSessionSeconds={currentSessionSeconds}
-                domainCount={domainCount}
+                streak={streak}
               />
 
               <DomainList

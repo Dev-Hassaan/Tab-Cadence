@@ -1,74 +1,92 @@
+import { LocalFireDepartment } from '@material-symbols-svg/react/rounded/icons/local-fire-department'
 import { PauseCircle } from '@material-symbols-svg/react/rounded/icons/pause-circle'
-import { RadioButtonChecked } from '@material-symbols-svg/react/rounded/icons/radio-button-checked'
-import { Schedule } from '@material-symbols-svg/react/rounded/icons/schedule'
+import { AnimatePresence, motion } from 'framer-motion'
 import { CountUp } from '../../components/motion/CountUp'
+import { Reveal } from '../../components/motion/Reveal'
 import { Rise } from '../../components/motion/Rise'
-import { formatClock, formatDayDate, parseDateKey } from '../../lib/format'
+import { SiteIcon } from '../../components/SiteIcon'
+import { formatClock, formatDayDate, formatDuration, parseDateKey } from '../../lib/format'
+import type { PopupStreak } from './usePopupStreak'
 
 interface SummaryCardProps {
   dateKey: string
   totalSeconds: number
   activeDomain: string | null
   currentSessionSeconds: number
-  domainCount: number
+  streak: PopupStreak | null
 }
 
-export function SummaryCard({
-  dateKey,
-  totalSeconds,
-  activeDomain,
-  currentSessionSeconds,
-  domainCount,
-}: SummaryCardProps) {
-  const isTracking = Boolean(activeDomain)
+export function SummaryCard(props: SummaryCardProps) {
+  const { dateKey, totalSeconds, activeDomain, currentSessionSeconds, streak } = props
+  const share = streak ? totalSeconds / streak.budgetSeconds : 0
 
   return (
     <Rise>
-    <section
-      className="rounded-[var(--radius-lg)] bg-[var(--primary-container)] p-4 text-[var(--on-primary-container)]"
-      aria-label="Today's browsing summary"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-medium opacity-85">
-          <Schedule className="h-4 w-4 fill-current" aria-hidden="true" />
-          <span>Today · {formatDayDate(parseDateKey(dateKey))}</span>
-        </div>
-
-        <div
-          className={`flex max-w-[180px] items-center gap-1.5 rounded-[var(--radius-full)] px-2.5 py-1 text-[11px] font-medium ${
-            isTracking
-              ? 'bg-[var(--tertiary-container)] text-[var(--on-tertiary-container)]'
-              : 'bg-[var(--surface-container-lowest)]/80 text-[var(--on-surface-variant)]'
-          }`}
-        >
-          {isTracking ? (
-            <RadioButtonChecked
-              className="h-3.5 w-3.5 shrink-0 fill-current"
-              aria-hidden="true"
-            />
-          ) : (
-            <PauseCircle
-              className="h-3.5 w-3.5 shrink-0 fill-current"
-              aria-hidden="true"
-            />
+      <section
+        className="rounded-[var(--radius-lg)] bg-[var(--primary-container)] p-4 text-[var(--on-primary-container)]"
+        aria-label="Today's browsing summary"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-medium opacity-85">
+            Today · {formatDayDate(parseDateKey(dateKey))}
+          </span>
+          {streak && (
+            <span className="flex items-center gap-1 rounded-full bg-[var(--surface-container-lowest)]/80 px-2.5 py-1 text-xs font-semibold text-[var(--on-surface)]">
+              <LocalFireDepartment
+                className={`size-4 fill-current ${streak.days > 0 ? 'text-[var(--chart-8)]' : 'text-[var(--outline)]'}`}
+                aria-hidden="true"
+              />
+              {streak.days} day streak
+            </span>
           )}
-          <span className="truncate">{activeDomain ?? 'Paused'}</span>
         </div>
-      </div>
 
-      <div className="tabular-nums mt-3 text-[36px] leading-none font-semibold tracking-tight">
-        <CountUp value={totalSeconds} format={formatClock} />
-      </div>
+        <div className="mt-2 text-center text-[44px] leading-tight font-semibold tracking-tight tabular-nums">
+          <CountUp value={totalSeconds} format={formatClock} />
+        </div>
 
-      <div className="mt-3 flex items-center justify-between border-t border-[var(--on-primary-container)]/12 pt-2.5 text-xs opacity-90">
-        <span>
-          {domainCount} {domainCount === 1 ? 'site' : 'sites'} tracked
-        </span>
-        <span className="tabular-nums font-medium">
-          {isTracking ? `Session ${formatClock(currentSessionSeconds)}` : 'Idle / unfocused'}
-        </span>
-      </div>
-    </section>
+        <Reveal show={streak !== null}>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--on-primary-container)]/15">
+            <motion.div
+              className={`h-full rounded-full ${share > 1 ? 'bg-[var(--error)]' : 'bg-[var(--primary)]'}`}
+              initial={{ width: 0 }}
+              animate={{ width: `${Math.min(100, share * 100)}%` }}
+              transition={{ duration: 0.4, ease: 'easeOut' }}
+            />
+          </div>
+          {streak && (
+            <p className="mt-1.5 text-center text-xs opacity-85">
+              {share > 1
+                ? `${formatDuration(totalSeconds - streak.budgetSeconds)} over your budget`
+                : `${formatDuration(streak.budgetSeconds - totalSeconds)} left of your budget`}
+            </p>
+          )}
+        </Reveal>
+
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeDomain ?? 'paused'}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18 }}
+            className="mt-3 flex items-center gap-2.5 rounded-[var(--radius-md)] bg-[var(--surface-container-lowest)]/80 px-3 py-2 text-xs text-[var(--on-surface)]"
+          >
+            {activeDomain ? (
+              <SiteIcon domain={activeDomain} size={24} />
+            ) : (
+              <PauseCircle className="size-6 fill-current" aria-hidden="true" />
+            )}
+            <span className="min-w-0 flex-1 truncate font-medium">{activeDomain ?? 'Paused'}</span>
+            {activeDomain && (
+              <span className="flex items-center gap-2 tabular-nums">
+                <span className="size-2 rounded-full bg-[var(--tertiary)] motion-safe:animate-pulse" />
+                {formatClock(currentSessionSeconds)}
+              </span>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </section>
     </Rise>
   )
 }

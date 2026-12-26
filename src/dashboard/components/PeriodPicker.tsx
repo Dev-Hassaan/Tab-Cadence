@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   Select,
   SelectContent,
@@ -27,8 +28,16 @@ export function PeriodPicker({
 }: PeriodPickerProps) {
   return (
     <div className="flex flex-wrap items-center gap-2.5">
-      {timeframe === 'custom' &&
-        (['from', 'to'] as const).map((end) => (
+      <AnimatePresence initial={false}>
+        {timeframe === 'custom' && (
+          <motion.div
+            className="flex flex-wrap gap-2.5"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 12 }}
+            transition={{ duration: 0.18 }}
+          >
+            {(['from', 'to'] as const).map((end) => (
           <Input
             key={end}
             type="date"
@@ -38,7 +47,10 @@ export function PeriodPicker({
             onChange={(event) => onCustomChange({ ...custom, [end]: event.target.value })}
             className={inputClass}
           />
-        ))}
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
       <Select value={timeframe} onValueChange={(value) => onTimeframeChange(value as Timeframe)}>
         <SelectTrigger
           aria-label="Select timeframe"

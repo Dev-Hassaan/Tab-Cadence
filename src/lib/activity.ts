@@ -78,6 +78,21 @@ export function hourlySeconds(entries: SessionEntry[] = []): number[] {
   return hours
 }
 
+/** Active seconds per hour for the five longest sites, then the rest as "Other". */
+export function hourlyBySite(entries: SessionEntry[] = []) {
+  const bySite = new Map<string, SessionEntry[]>()
+  for (const entry of activeEntries(entries)) {
+    const site = mainDomain(entry.domain)
+    bySite.set(site, [...(bySite.get(site) ?? []), entry])
+  }
+  const total = (list: SessionEntry[]) => list.reduce((sum, entry) => sum + length(entry), 0)
+  const sorted = [...bySite].sort((a, b) => total(b[1]) - total(a[1]))
+  const sites = sorted.slice(0, 5).map(([name, list]) => ({ name, hours: hourlySeconds(list) }))
+  const rest = sorted.slice(5).flatMap(([, list]) => list)
+  if (rest.length) sites.push({ name: 'Other', hours: hourlySeconds(rest) })
+  return sites
+}
+
 /**
  * Average active seconds in each hour, over the days that have a log. The first row is the
  * whole week, then Monday to Sunday.

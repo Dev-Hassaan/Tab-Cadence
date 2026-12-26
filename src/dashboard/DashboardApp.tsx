@@ -28,7 +28,7 @@ function DashboardRoutes({ data }: { data: UseDashboardDataResult }) {
       >
         <Routes location={location}>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/dashboard" element={<OverviewPage data={data} />} />
+          <Route path="/dashboard" element={<OverviewPage data={data} rewards={rewards} />} />
           <Route path="/activity" element={<ActivityPage data={data} />} />
           {data.settings.rewardsEnabled && (
             <Route path="/rewards" element={<RewardsPage data={data} rewards={rewards} />} />

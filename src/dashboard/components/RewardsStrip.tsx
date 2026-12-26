@@ -8,6 +8,8 @@ import { StreakDay } from './StreakDay'
 interface RewardsStripProps {
   rewards: Rewards
   hasBudget: boolean
+  /** Adds a way to the Rewards page. */
+  showLink?: boolean
 }
 
 function currentWeek(todayKey: string): string[] {
@@ -20,7 +22,7 @@ function currentWeek(todayKey: string): string[] {
   })
 }
 
-export function RewardsStrip({ rewards, hasBudget }: RewardsStripProps) {
+export function RewardsStrip({ rewards, hasBudget, showLink }: RewardsStripProps) {
   const { streak, badges, unlocked, statusOf, todayKey } = rewards
   const next = badges
     .filter((badge) => !unlocked[badge.id] && !badge.earnedOn)
@@ -76,6 +78,14 @@ export function RewardsStrip({ rewards, hasBudget }: RewardsStripProps) {
             )
           })}
         </ol>
+      )}
+      {showLink && (
+        <Link
+          to="/rewards"
+          className="rounded-full bg-[var(--secondary-container)] px-4 py-2 text-sm font-medium text-[var(--on-secondary-container)] transition-[filter] hover:brightness-95"
+        >
+          All rewards
+        </Link>
       )}
     </Card>
   )

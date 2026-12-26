@@ -1,5 +1,4 @@
-import { useMemo, useState } from 'react'
-import { Cell, Pie, PieChart } from 'recharts'
+import { useState } from 'react'
 import {
   Card,
   CardContent,
@@ -7,15 +6,11 @@ import {
   CardHeader,
   CardTitle,
 } from '../../components/ui/card'
-import {
-  ChartContainer,
-  type ChartConfig,
-} from '../../components/ui/chart'
+import { SiteDonut } from '../../components/SiteDonut'
 import { SiteIcon } from '../../components/SiteIcon'
 import type { DomainStats } from '../../types/tracking'
-import { useEntranceAnimation } from '../../hooks/useEntranceAnimation'
 import { formatDuration } from '../../lib/format'
-import { OTHER_COLOR, siteColor } from '../../lib/siteColor'
+import { toSlices } from '../../lib/slices'
 
 export interface TopSitesDonutProps {
   /** Longest first, already grouped. */
@@ -23,14 +18,6 @@ export interface TopSitesDonutProps {
   totalSeconds: number
   periodKey: string
   onSelectSite: (domain: string) => void
-}
-
-interface SliceItem {
-  key: string
-  name: string
-  seconds: number
-  percent: number
-  fill: string
 }
 
 export function TopSitesDonut({
@@ -41,65 +28,10 @@ export function TopSitesDonut({
 }: TopSitesDonutProps) {
   // By name, so the highlight survives the live updates that rebuild the slices.
   const [hovered, setHovered] = useState<string | null>(null)
-  const animKey = periodKey
-  const shouldAnimate = useEntranceAnimation(animKey)
-
-  const { slices, chartConfig, effectiveTotal } = useMemo(() => {
-    const sorted = sites.filter((entry) => entry.seconds > 0)
-
-    const computedTotal =
-      totalSeconds > 0
-        ? totalSeconds
-        : sorted.reduce((sum, entry) => sum + entry.seconds, 0)
-
-    if (sorted.length === 0 || computedTotal <= 0) {
-      return {
-        slices: [] as SliceItem[],
-        chartConfig: {} as ChartConfig,
-        effectiveTotal: 0,
-      }
-    }
-
-    const topFive = sorted.slice(0, 5)
-    const rest = sorted.slice(5)
-    const otherSeconds = rest.reduce((sum, entry) => sum + entry.seconds, 0)
-
-    const items: SliceItem[] = topFive.map((entry, idx) => ({
-      key: `site-${idx}`,
-      name: entry.domain,
-      seconds: entry.seconds,
-      percent: Math.round((entry.seconds / computedTotal) * 100),
-      fill: siteColor(entry.domain),
-    }))
-
-    if (otherSeconds > 0) {
-      items.push({
-        key: 'other',
-        name: 'Other',
-        seconds: otherSeconds,
-        percent: Math.round((otherSeconds / computedTotal) * 100),
-        fill: OTHER_COLOR,
-      })
-    }
-
-    const config: ChartConfig = {}
-    for (const item of items) {
-      config[item.key] = {
-        label: item.name,
-        color: item.fill,
-      }
-    }
-
-    return {
-      slices: items,
-      chartConfig: config,
-      effectiveTotal: computedTotal,
-    }
-  }, [sites, totalSeconds])
-
+  const computedTotal =
+    totalSeconds > 0 ? totalSeconds : sites.reduce((sum, entry) => sum + entry.seconds, 0)
+  const slices = toSlices(sites, computedTotal)
   const active = slices.find((slice) => slice.name === hovered)
-  // "Other" is a bundle of sites, so it has no icon or page of its own.
-  const activeSite = active && active.key !== 'other' ? active.name : null
   const clearHover = () => setHovered(null)
 
   return (
@@ -125,69 +57,15 @@ export function TopSitesDonut({
           </div>
         ) : (
           <div className="flex flex-col items-center gap-6 @[560px]:flex-row @[560px]:gap-10">
-            <div
-              className={`relative size-[264px] shrink-0 ${activeSite ? 'cursor-pointer' : ''}`}
-              onMouseLeave={clearHover}
-              onClick={() => activeSite && onSelectSite(activeSite)}
-            >
-              <ChartContainer
-                config={chartConfig}
-                initialDimension={{ width: 264, height: 264 }}
-                className="aspect-square size-[264px]"
-                aria-label="Donut chart showing share of active time for top domains"
-              >
-                <PieChart>
-                  <Pie
-                    key={animKey}
-                    data={slices}
-                    dataKey="seconds"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    startAngle={90}
-                    endAngle={-270}
-                    innerRadius={88}
-                    outerRadius={128}
-                    cornerRadius={6}
-                    paddingAngle={slices.length > 1 ? 2 : 0}
-                    stroke="none"
-                    strokeWidth={0}
-                    isAnimationActive={shouldAnimate}
-                    animationBegin={0}
-                    animationDuration={450}
-                    animationEasing="ease-out"
-                    onMouseEnter={(_, index) => setHovered(slices[index]?.name ?? null)}
-                  >
-                    {slices.map((slice) => (
-                      <Cell
-                        key={slice.key}
-                        fill={slice.fill}
-                        fillOpacity={active && active.key !== slice.key ? 0.35 : 1}
-                        stroke="none"
-                      />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ChartContainer>
-
-              <div
-                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-12 text-center"
-                aria-hidden="true"
-              >
-                {activeSite && <SiteIcon domain={activeSite} size={40} />}
-                <span className="mt-1 max-w-full truncate text-xs font-medium text-[var(--on-surface-variant)]">
-                  {active ? active.name : 'Total'}
-                </span>
-                <span className="text-2xl leading-tight font-semibold text-[var(--on-surface)] tabular-nums">
-                  {formatDuration(active ? active.seconds : effectiveTotal)}
-                </span>
-                {active && (
-                  <span className="text-xs text-[var(--on-surface-variant)] tabular-nums">
-                    {active.percent}% of total
-                  </span>
-                )}
-              </div>
-            </div>
+            <SiteDonut
+              slices={slices}
+              total={computedTotal}
+              size={264}
+              hovered={hovered}
+              onHover={setHovered}
+              onSelect={onSelectSite}
+              animationKey={periodKey}
+            />
 
             <ul
               className="flex w-full min-w-0 flex-1 flex-col gap-1"

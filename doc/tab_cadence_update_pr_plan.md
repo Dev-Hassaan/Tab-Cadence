@@ -217,3 +217,7 @@ Add badges for longest focus stretch and regular breaks once this data exists.
 ## Not in this update
 
 Security features, a different database, cloud sync, leaderboards or accounts, Google Calendar and mobile layout.
+
+## Later ideas (not scheduled)
+
+- **Day dial:** a 24-hour clock on the Activity page where each hour's spoke is stacked by site. Asked for on 2026-12-26 as a later update.

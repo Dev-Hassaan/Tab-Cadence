@@ -1,9 +1,13 @@
+import { AnimatePresence } from 'framer-motion'
 import { Public } from '@material-symbols-svg/react/rounded/icons/public'
 import { useCallback, useMemo, useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { UseDashboardDataResult } from '../../hooks/useDashboardData'
+import { Reveal } from '../../components/motion/Reveal'
 import { Rise } from '../../components/motion/Rise'
+import { RewardsStrip } from './RewardsStrip'
+import type { Rewards } from '../../hooks/useRewards'
 import { useStorageStatus } from '../../hooks/useStorageStatus'
 import { buildPeriod, type CustomRange, type Timeframe } from '../../lib/period'
 import { useSessionLog } from '../../hooks/useSessionLog'
@@ -23,6 +27,7 @@ import { TopSitesDonut } from './TopSitesDonut'
 
 export interface OverviewPageProps {
   data: UseDashboardDataResult
+  rewards: Rewards
 }
 
 function OverviewSkeleton() {
@@ -42,7 +47,7 @@ function OverviewSkeleton() {
   )
 }
 
-export function OverviewPage({ data }: OverviewPageProps) {
+export function OverviewPage({ data, rewards }: OverviewPageProps) {
   const [timeframe, setTimeframe] = useState<Timeframe>('7d')
   const [custom, setCustom] = useState<CustomRange>({ from: '', to: '' })
   const [group, setGroup] = useState(true)
@@ -138,7 +143,9 @@ export function OverviewPage({ data }: OverviewPageProps) {
         />
       </header>
 
-      {saveError && <SaveErrorNotice message={saveError} />}
+      <Reveal show={Boolean(saveError)}>
+        {saveError && <SaveErrorNotice message={saveError} />}
+      </Reveal>
 
       {data.isLoading ? (
         <OverviewSkeleton />
@@ -158,13 +165,19 @@ export function OverviewPage({ data }: OverviewPageProps) {
             goal={goal}
           />
 
-          {overLimit.length > 0 && (
+          {rewardsEnabled && (
+            <Rise order={3}>
+              <RewardsStrip rewards={rewards} hasBudget={dailyBudgetMinutes !== null} showLink />
+            </Rise>
+          )}
+
+          <Reveal show={overLimit.length > 0}>
             <p className="text-sm font-medium text-[var(--error)]">
               Over limit today: {overLimit.join(', ')}
             </p>
-          )}
+          </Reveal>
 
-          {(!hasAnyHistory || !hasTimeframeData) && (
+          <Reveal show={!hasAnyHistory || !hasTimeframeData}>
             <Card>
               <CardContent className="flex flex-col items-center justify-center px-6 py-10 text-center">
                 <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[var(--radius-full)] bg-[var(--surface-container-high)] text-[var(--on-surface-variant)]">
@@ -182,7 +195,7 @@ export function OverviewPage({ data }: OverviewPageProps) {
                 </p>
               </CardContent>
             </Card>
-          )}
+          </Reveal>
 
           <Rise order={3} className="flex flex-col gap-6">
             <div className="lift grid">
@@ -206,7 +219,7 @@ export function OverviewPage({ data }: OverviewPageProps) {
             <ActivityHeatmap dailyRecords={data.dailyRecords} onSelectDay={selectDay} />
           </Rise>
 
-          {hasTimeframeData && (
+          <Reveal show={hasTimeframeData}>
             <Rise order={5}>
             <DomainTable
               sites={summary.sites}
@@ -219,7 +232,7 @@ export function OverviewPage({ data }: OverviewPageProps) {
               activeDomain={data.activeDomain}
             />
             </Rise>
-          )}
+          </Reveal>
         </>
       )}
 
@@ -232,14 +245,16 @@ export function OverviewPage({ data }: OverviewPageProps) {
         onClose={() => setDetail(null)}
       />
 
-      {notice && (
-        <Snackbar
-          message={notice.message}
-          actionLabel={notice.undo ? 'Undo' : undefined}
-          onAction={() => notice.undo && handleUndoExclude(notice.undo)}
-          onClose={closeNotice}
-        />
-      )}
+      <AnimatePresence>
+        {notice && (
+          <Snackbar
+            message={notice.message}
+            actionLabel={notice.undo ? 'Undo' : undefined}
+            onAction={() => notice.undo && handleUndoExclude(notice.undo)}
+            onClose={closeNotice}
+          />
+        )}
+      </AnimatePresence>
     </section>
   )
 }

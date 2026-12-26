@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion'
 import { Block } from '@material-symbols-svg/react/rounded/icons/block'
 import { Button } from '@/components/ui/button'
 import { TableCell, TableRow } from '@/components/ui/table'
@@ -29,6 +30,8 @@ export function ExcludeButton({ domain, onExclude }: { domain: string; onExclude
   )
 }
 
+const FadingRow = motion.create(TableRow)
+
 export function SubdomainRow({
   stats,
   total,
@@ -43,7 +46,12 @@ export function SubdomainRow({
   onExclude: (domain: string) => void
 }) {
   return (
-    <TableRow className="border-[var(--outline-variant)]/40 text-xs hover:bg-[var(--surface-container)]">
+    <FadingRow
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18 }}
+      className="border-[var(--outline-variant)]/40 text-xs hover:bg-[var(--surface-container)]">
       <TableCell className="py-2 pr-2 pl-10 md:pl-14">
         <button
           type="button"
@@ -69,6 +77,6 @@ export function SubdomainRow({
       <TableCell className="px-2 py-2 text-right md:px-4">
         <ExcludeButton domain={stats.domain} onExclude={onExclude} />
       </TableCell>
-    </TableRow>
+    </FadingRow>
   )
 }

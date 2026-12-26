@@ -1,6 +1,7 @@
 import { Delete } from '@material-symbols-svg/react/rounded/icons/delete'
 import { Download } from '@material-symbols-svg/react/rounded/icons/download'
 import { Search } from '@material-symbols-svg/react/rounded/icons/search'
+import { AnimatePresence, motion } from 'framer-motion'
 import { useState } from 'react'
 import {
   AlertDialog,
@@ -87,8 +88,17 @@ export function SessionList({ entries, open, onDelete, onExport }: SessionListPr
           </p>
         ) : (
           <ul className="max-h-[420px] divide-y divide-[var(--outline-variant)]/40 overflow-y-auto">
+            <AnimatePresence initial={false}>
             {shown.map((entry) => (
-              <li key={`${entry.type}-${entry.start}-${entry.domain}`} className="flex items-center gap-3 py-2">
+              <motion.li
+                key={`${entry.type}-${entry.start}-${entry.domain}`}
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.2 }}
+                className="overflow-hidden"
+              >
+              <div className="flex items-center gap-3 py-2">
                 <span
                   className="size-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: siteColor(mainDomain(entry.domain)) }}
@@ -117,8 +127,10 @@ export function SessionList({ entries, open, onDelete, onExport }: SessionListPr
                 >
                   <Delete className="size-4 fill-current" aria-hidden="true" />
                 </Button>
-              </li>
+              </div>
+              </motion.li>
             ))}
+            </AnimatePresence>
           </ul>
         )}
       </CardContent>

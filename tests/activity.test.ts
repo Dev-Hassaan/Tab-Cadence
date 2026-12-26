@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { dailyRhythm, dayStats, hourlySeconds, secondsByTimeOfDay, toCsv } from '../src/lib/activity'
+import { dailyRhythm, dayStats, hourlyBySite, hourlySeconds, secondsByTimeOfDay, toCsv } from '../src/lib/activity'
 import { getLocalDateKey } from '../src/lib/format'
 import type { SessionEntry } from '../src/types/tracking'
 import { startWorker } from './harness'
@@ -36,6 +36,12 @@ describe('log numbers', () => {
   it('splits time across hours', () => {
     const hours = hourlySeconds(day)
     expect([hours[9], hours[10], hours[11]]).toEqual([50 * 60, 30 * 60, 30 * 60])
+  })
+
+  it('splits each hour by site', () => {
+    const sites = hourlyBySite(day)
+    expect(sites.map((site) => site.name)).toEqual(['github.com', 'google.com'])
+    expect(sites[1].hours[9]).toBe(30 * 60)
   })
 
   it('averages each hour over the logged days', () => {

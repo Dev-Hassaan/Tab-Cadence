@@ -21,6 +21,7 @@ export function Snackbar({ message, actionLabel, onAction, onClose }: SnackbarPr
     <motion.div
       initial={reduceMotion ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 12 }}
       transition={{ duration: 0.2 }}
       role="status"
       className="fixed bottom-6 left-1/2 z-50 flex w-max max-w-[calc(100vw-7rem)] -translate-x-1/2 items-center gap-4 rounded-[var(--radius-md)] bg-[var(--on-surface)] py-2 pr-2 pl-4 text-sm text-[var(--surface)] shadow-lg"

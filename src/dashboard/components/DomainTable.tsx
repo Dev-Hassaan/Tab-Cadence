@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'framer-motion'
 import { ArrowDownward } from '@material-symbols-svg/react/rounded/icons/arrow-downward'
 import { ArrowUpward } from '@material-symbols-svg/react/rounded/icons/arrow-upward'
 import { ChevronRight } from '@material-symbols-svg/react/rounded/icons/chevron-right'
@@ -391,6 +392,7 @@ export function DomainTable({
                     )
                   })}
                 </TableRow>
+                <AnimatePresence initial={false}>
                 {expanded.has(row.original.domain) &&
                   row.original.children.map((child) => (
                     <SubdomainRow
@@ -402,6 +404,7 @@ export function DomainTable({
                       onExclude={onExcludeDomain}
                     />
                   ))}
+                </AnimatePresence>
                 </Fragment>
               ))}
             </TableBody>

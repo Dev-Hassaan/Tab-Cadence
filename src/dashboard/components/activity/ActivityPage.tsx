@@ -1,4 +1,5 @@
 import { ChevronLeft } from '@material-symbols-svg/react/rounded/icons/chevron-left'
+import { AnimatePresence } from 'framer-motion'
 import { ChevronRight } from '@material-symbols-svg/react/rounded/icons/chevron-right'
 import { History } from '@material-symbols-svg/react/rounded/icons/history'
 import { useCallback, useMemo, useState } from 'react'
@@ -138,7 +139,9 @@ export function ActivityPage({ data }: { data: UseDashboardDataResult }) {
         )
       )}
 
-      {notice && <Snackbar message={notice} onClose={closeNotice} />}
+      <AnimatePresence>
+        {notice && <Snackbar message={notice} onClose={closeNotice} />}
+      </AnimatePresence>
     </section>
   )
 }

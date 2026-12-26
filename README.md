@@ -38,7 +38,7 @@ Everything stays on your computer inside Chrome's local storage (`chrome.storage
 - **Off switch:** Turn **Rewards** off to hide all of it.
 
 ### Activity Page
-- **One day at a time:** A timeline with a row for each top site, active time by hour, and a searchable session log with start, end and why each session ended.
+- **One day at a time:** A timeline with a row for each top site, each hour split by site, and a searchable session log with start, end and why each session ended.
 - **Focus numbers:** Longest focus stretch (one site, pauses up to 1 minute), average session, breaks (pauses of 5 minutes or more), site switches per active hour, and a comparison with the day before up to the same time.
 - **Daily rhythm:** A curve of when you usually browse, for the whole week or one weekday, averaged over the logged days.
 - **Fix mistakes:** Delete a wrong session to take its time off that day. Sessions still running cannot be deleted.
@@ -185,6 +185,9 @@ src/hooks/useDashboardData.ts      ← Dashboard hook (1s live timer + message h
 | `src/dashboard/components/GoalsCard.tsx` | Budget, site limits and rewards switch in Settings |
 | `src/components/motion/` | `Rise` (card entrance) and `CountUp` (numbers) |
 | `src/lib/format.ts` | Shared durations, dates, and chart axis steps |
+| `src/components/SiteDonut.tsx`, `src/lib/slices.ts` | The donut shared by the dashboard and the popup |
+| `src/popup/components/usePopupStreak.ts` | Streak and budget shown in the popup |
+| `src/components/motion/Reveal.tsx` | Smooth show and hide |
 | `src/components/SiteIcon.tsx` | Site icon, or its first letter in `npm run dev` |
 | `src/lib/siteColor.ts` | One fixed color per site name |
 | `src/lib/summary.ts` | Totals per site over a set of days, grouped by main domain (`tldts`) |

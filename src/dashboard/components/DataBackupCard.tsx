@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
+import { Reveal } from '../../components/motion/Reveal'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -243,6 +244,7 @@ export function DataBackupCard({ data }: DataBackupCardProps) {
           </div>
         </div>
 
+        <Reveal show={backupFeedback !== null}>
         {backupFeedback && (
           <div
             role={backupFeedback.kind === 'error' ? 'alert' : 'status'}
@@ -260,6 +262,7 @@ export function DataBackupCard({ data }: DataBackupCardProps) {
             <span>{backupFeedback.message}</span>
           </div>
         )}
+        </Reveal>
 
         <div className="flex flex-wrap items-center justify-between gap-4 pt-4">
           <div className="space-y-0.5">
