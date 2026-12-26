@@ -23,6 +23,27 @@ function isWithinBudget(record: DailyRecord, budget: Budget): boolean {
   return record.totalSeconds <= total * 60 && overLimitSites(record, budget).length === 0
 }
 
+/**
+ * How one calendar day stands against the budget. Today can only be on track or over,
+ * because it counts once it has ended. `empty` days neither extend nor break a streak.
+ */
+export type DayStatus = 'met' | 'missed' | 'on-track' | 'over' | 'empty'
+
+export function dayStatus(
+  records: Records,
+  budget: Budget,
+  dateKey: string,
+  todayKey: string,
+): DayStatus {
+  const record = records[dateKey]
+  if (dateKey > todayKey || budget.dailyBudgetMinutes === null) return 'empty'
+  if (dateKey === todayKey) {
+    return !record || isWithinBudget(record, budget) ? 'on-track' : 'over'
+  }
+  if (!record || record.totalSeconds <= 0) return 'empty'
+  return isWithinBudget(record, budget) ? 'met' : 'missed'
+}
+
 /** Finished days that have data, oldest first. Today is not over, so it never counts. */
 function completedDays(records: Records, todayKey: string): DailyRecord[] {
   return Object.keys(records)

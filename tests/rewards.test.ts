@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computeBadges, computeRecords, computeStreak, newlyEarned } from '../src/lib/rewards'
+import { computeBadges, computeRecords, computeStreak, newlyEarned, dayStatus } from '../src/lib/rewards'
 import type { DailyRecord } from '../src/types/tracking'
 import { startWorker } from './harness'
 
@@ -111,5 +111,22 @@ describe('goals and badges in storage', () => {
 
     await worker.send({ type: 'CLEAR_HISTORY' })
     expect(worker.store.badges).toEqual({})
+  })
+})
+
+describe('day status', () => {
+  const budget = { dailyBudgetMinutes: 60, siteLimits: {} }
+  const day = (date: string, totalSeconds: number) => ({ date, totalSeconds, domains: {} })
+  const records = {
+    '2026-03-01': day('2026-03-01', 100),
+    '2026-03-02': day('2026-03-02', 9000),
+    '2026-03-04': day('2026-03-04', 9000),
+  }
+  const status = (dateKey: string) => dayStatus(records, budget, dateKey, '2026-03-04')
+
+  it('marks finished days, today and days without data', () => {
+    expect(['2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05'].map(status)).toEqual(
+      ['met', 'missed', 'empty', 'over', 'empty'],
+    )
   })
 })

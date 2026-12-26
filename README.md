@@ -33,6 +33,7 @@ Everything stays on your computer inside Chrome's local storage (`chrome.storage
 ### Goals, Streaks & Badges
 - **Daily budget and site limits:** Set in Settings. A ring on the third summary card fills as today's budget is used and turns red when over.
 - **Streak:** Days in a row within budget, counted once a day has ended. Days with no data are skipped: they neither add to a streak nor break it.
+- **Week and month views:** The streak card shows this week day by day, and **Month** opens a calendar of past months.
 - **Badges and records:** First week, 7 and 30-day streaks, Quiet weekend, Under budget all week, plus your lowest day, best week and longest streak. A new badge gets one short celebration (skipped with Reduce Motion). Badges are worked out from your existing history.
 - **Off switch:** Turn **Rewards** off to hide all of it.
 
@@ -161,6 +162,7 @@ src/hooks/useDashboardData.ts      ← Dashboard hook (1s live timer + message h
 | `src/lib/rewards.ts` | Streaks, badges and records from daily totals |
 | `src/hooks/useRewards.ts` | Records newly unlocked badges once |
 | `src/dashboard/components/RewardsStrip.tsx` | Streak and next badge under the summary cards |
+| `src/dashboard/components/StreakCalendar.tsx`, `StreakDay.tsx` | Month calendar and the day circles |
 | `src/dashboard/components/BadgesDialog.tsx` | Badge and record list |
 | `src/dashboard/components/GoalRing.tsx`, `Celebration.tsx` | Budget ring and confetti burst |
 | `src/dashboard/components/GoalsCard.tsx` | Budget, site limits and rewards switch in Settings |

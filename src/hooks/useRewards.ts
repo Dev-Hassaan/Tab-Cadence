@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getLocalDateKey } from '../lib/format'
-import { computeBadges, computeRecords, computeStreak, newlyEarned } from '../lib/rewards'
+import { computeBadges, computeRecords, computeStreak, dayStatus, newlyEarned } from '../lib/rewards'
 import type { UseDashboardDataResult } from './useDashboardData'
 
 /** Streaks, badges and records, plus the badges that unlocked just now. */
@@ -30,7 +30,9 @@ export function useRewards(data: UseDashboardDataResult) {
     void saveBadges(fresh)
   }, [rewards.badges, unlocked, saveBadges, isLoading, settings.rewardsEnabled])
 
-  return { ...rewards, unlocked, justUnlocked, todayKey, clearJustUnlocked: setJustUnlocked }
+  const statusOf = (dateKey: string) => dayStatus(data.dailyRecords, settings, dateKey, todayKey)
+
+  return { ...rewards, statusOf, unlocked, justUnlocked, todayKey, clearJustUnlocked: setJustUnlocked }
 }
 
 export type Rewards = ReturnType<typeof useRewards>
