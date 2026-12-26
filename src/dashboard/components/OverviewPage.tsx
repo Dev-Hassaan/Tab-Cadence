@@ -1,8 +1,6 @@
 import { Public } from '@material-symbols-svg/react/rounded/icons/public'
-import { Search } from '@material-symbols-svg/react/rounded/icons/search'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -12,11 +10,16 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { UseDashboardDataResult } from '../../hooks/useDashboardData'
-import type { DailyRecord, DomainStats } from '../../types/tracking'
+import { Rise } from '../../components/motion/Rise'
+import { useStorageStatus } from '../../hooks/useStorageStatus'
+import { recentDateKeys } from '../../lib/format'
+import { summarize } from '../../lib/summary'
 import { ActivityHeatmap } from './ActivityHeatmap'
 import { DailyActivityChart } from './DailyActivityChart'
 import { DomainTable } from './DomainTable'
 import { KpiCards, type Timeframe } from './KpiCards'
+import { Snackbar } from './Snackbar'
+import { SaveErrorNotice } from './StorageUsage'
 import { TopSitesDonut } from './TopSitesDonut'
 
 export interface OverviewPageProps {
@@ -33,86 +36,6 @@ const TIMEFRAME_LABELS: Record<Timeframe, string> = {
   today: 'Today',
   '7d': '7 Days',
   '30d': '30 Days',
-}
-
-function getLocalDateKey(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function getDateKeysRange(days: number, offsetDays = 0): string[] {
-  const keys: string[] = []
-  const now = new Date()
-  for (let i = 0; i < days; i += 1) {
-    const cursor = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() - offsetDays - i,
-    )
-    keys.push(getLocalDateKey(cursor))
-  }
-  return keys
-}
-
-function aggregateTimeframe(
-  dailyRecords: Record<string, DailyRecord>,
-  timeframe: Timeframe,
-) {
-  const dayCount = TIMEFRAME_DAYS[timeframe]
-  const currentKeys = getDateKeysRange(dayCount, 0)
-  const previousKeys = getDateKeysRange(dayCount, dayCount)
-
-  let totalSeconds = 0
-  let totalVisits = 0
-  const domainsMap: Record<string, DomainStats> = {}
-
-  for (const key of currentKeys) {
-    const record = dailyRecords[key]
-    if (!record) continue
-    totalSeconds += Math.max(0, record.totalSeconds)
-
-    for (const [domainKey, stats] of Object.entries(record.domains)) {
-      const existing = domainsMap[domainKey]
-      if (existing) {
-        existing.seconds += Math.max(0, stats.seconds)
-        existing.visits += Math.max(0, stats.visits)
-        existing.lastVisited = Math.max(existing.lastVisited, stats.lastVisited)
-      } else {
-        domainsMap[domainKey] = {
-          domain: stats.domain || domainKey,
-          seconds: Math.max(0, stats.seconds),
-          visits: Math.max(0, stats.visits),
-          lastVisited: stats.lastVisited,
-        }
-      }
-      totalVisits += Math.max(0, stats.visits)
-    }
-  }
-
-  let previousTotalSeconds = 0
-  for (const key of previousKeys) {
-    const record = dailyRecords[key]
-    if (record) {
-      previousTotalSeconds += Math.max(0, record.totalSeconds)
-    }
-  }
-
-  const domainsList = Object.values(domainsMap).sort(
-    (a, b) => b.seconds - a.seconds,
-  )
-  const top = domainsList[0] ?? null
-  const topDomain = top ? { domain: top.domain, seconds: top.seconds } : null
-
-  return {
-    totalSeconds,
-    previousTotalSeconds,
-    domainsMap,
-    domainsList,
-    topDomain,
-    totalVisits,
-  }
 }
 
 function OverviewSkeleton() {
@@ -135,19 +58,20 @@ function OverviewSkeleton() {
 
 export function OverviewPage({ data }: OverviewPageProps) {
   const [timeframe, setTimeframe] = useState<Timeframe>('7d')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [excludeNotice, setExcludeNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ message: string; undo?: string } | null>(null)
+  const closeNotice = useCallback(() => setNotice(null), [])
+  const { saveError } = useStorageStatus(null)
 
-  useEffect(() => {
-    if (!excludeNotice) return
-    const timer = window.setTimeout(() => setExcludeNotice(null), 3500)
-    return () => window.clearTimeout(timer)
-  }, [excludeNotice])
-
+  const dayCount = TIMEFRAME_DAYS[timeframe]
   const summary = useMemo(
-    () => aggregateTimeframe(data.dailyRecords, timeframe),
-    [data.dailyRecords, timeframe],
+    () => summarize(data.dailyRecords, recentDateKeys(dayCount)),
+    [data.dailyRecords, dayCount],
   )
+  const previousTotalSeconds = useMemo(
+    () => summarize(data.dailyRecords, recentDateKeys(dayCount, dayCount)).totalSeconds,
+    [data.dailyRecords, dayCount],
+  )
+  const top = summary.domainsList[0]
 
   const hasAnyHistory = Object.keys(data.dailyRecords).length > 0
   const hasTimeframeData = summary.totalSeconds > 0 && summary.domainsList.length > 0
@@ -156,7 +80,7 @@ export function OverviewPage({ data }: OverviewPageProps) {
     const normalized = domain.trim().toLowerCase()
     if (!normalized) return
     if (data.settings.excludedDomains.includes(normalized)) {
-      setExcludeNotice(`${normalized} is already excluded from tracking.`)
+      setNotice({ message: `${normalized} is already excluded from tracking.` })
       return
     }
     void data
@@ -165,9 +89,16 @@ export function OverviewPage({ data }: OverviewPageProps) {
       })
       .then((result) => {
         if (result.ok) {
-          setExcludeNotice(`Excluded ${normalized} from future tracking.`)
+          setNotice({ message: `Excluded ${normalized} from future tracking.`, undo: normalized })
         }
       })
+  }
+
+  const handleUndoExclude = (domain: string) => {
+    setNotice(null)
+    void data.updateSettings({
+      excludedDomains: data.settings.excludedDomains.filter((item) => item !== domain),
+    })
   }
 
   return (
@@ -195,21 +126,6 @@ export function OverviewPage({ data }: OverviewPageProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-full sm:w-64">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 fill-current text-[var(--on-surface-variant)]"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search domains..."
-              aria-label="Search tracked domains"
-              className="h-9 rounded-[var(--radius-full)] bg-[var(--surface-container-low)] pl-8 text-sm text-[var(--on-surface)] placeholder:text-[var(--on-surface-variant)]"
-            />
-          </div>
-
           <Select
             value={timeframe}
             onValueChange={(value) => {
@@ -233,14 +149,7 @@ export function OverviewPage({ data }: OverviewPageProps) {
         </div>
       </header>
 
-      {excludeNotice && (
-        <div
-          role="status"
-          className="rounded-[var(--radius-md)] bg-[var(--secondary-container)] px-4 py-2 text-xs font-medium text-[var(--on-secondary-container)]"
-        >
-          {excludeNotice}
-        </div>
-      )}
+      {saveError && <SaveErrorNotice message={saveError} />}
 
       {data.isLoading ? (
         <OverviewSkeleton />
@@ -248,14 +157,14 @@ export function OverviewPage({ data }: OverviewPageProps) {
         <>
           <KpiCards
             totalSeconds={summary.totalSeconds}
-            previousTotalSeconds={summary.previousTotalSeconds}
-            topDomain={summary.topDomain}
+            previousTotalSeconds={previousTotalSeconds}
+            topDomain={top ? { domain: top.domain, seconds: top.seconds } : null}
             totalVisits={summary.totalVisits}
             timeframe={timeframe}
           />
 
           {(!hasAnyHistory || !hasTimeframeData) && (
-            <Card className="bg-[var(--surface-container-low)] ring-0">
+            <Card>
               <CardContent className="flex flex-col items-center justify-center px-6 py-10 text-center">
                 <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[var(--radius-full)] bg-[var(--surface-container-high)] text-[var(--on-surface-variant)]">
                   <Public className="size-6 fill-current" aria-hidden="true" />
@@ -274,32 +183,46 @@ export function OverviewPage({ data }: OverviewPageProps) {
             </Card>
           )}
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="lg:col-span-2">
+          <Rise order={3} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div className="lift grid lg:col-span-2">
               <DailyActivityChart
                 dailyRecords={data.dailyRecords}
                 timeframe={timeframe}
               />
             </div>
-            <TopSitesDonut
-              domains={summary.domainsMap}
-              totalSeconds={summary.totalSeconds}
-              timeframe={timeframe}
-            />
-          </div>
+            <div className="lift grid">
+              <TopSitesDonut
+                domains={summary.domains}
+                totalSeconds={summary.totalSeconds}
+                timeframe={timeframe}
+              />
+            </div>
+          </Rise>
 
-          <ActivityHeatmap dailyRecords={data.dailyRecords} />
+          <Rise order={4} className="lift">
+            <ActivityHeatmap dailyRecords={data.dailyRecords} />
+          </Rise>
 
           {hasTimeframeData && (
+            <Rise order={5}>
             <DomainTable
               domains={summary.domainsList}
               totalSeconds={summary.totalSeconds}
-              searchQuery={searchQuery}
               onExcludeDomain={handleExcludeDomain}
               activeDomain={data.activeDomain}
             />
+            </Rise>
           )}
         </>
+      )}
+
+      {notice && (
+        <Snackbar
+          message={notice.message}
+          actionLabel={notice.undo ? 'Undo' : undefined}
+          onAction={() => notice.undo && handleUndoExclude(notice.undo)}
+          onClose={closeNotice}
+        />
       )}
     </section>
   )

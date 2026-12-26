@@ -1,5 +1,5 @@
-import { motion } from 'framer-motion'
-import { useMemo, useState } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import {
   Card,
   CardContent,
@@ -14,6 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select'
+import { useEntranceAnimation } from '../../hooks/useEntranceAnimation'
+import { formatDuration, formatFullDate, getLocalDateKey } from '../../lib/format'
 import type { DailyRecord } from '../../types/tracking'
 
 export interface ActivityHeatmapProps {
@@ -38,18 +40,15 @@ const HEATMAP_BG: Record<0 | 1 | 2 | 3 | 4, string> = {
 
 const WEEKDAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''] as const
 
-function toLocalDateKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
+const describeTime = (seconds: number) =>
+  seconds > 0 ? formatDuration(seconds) : 'No activity'
 
-function formatDuration(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds))
-  if (safe === 0) return 'No activity'
-  const hours = Math.floor(safe / 3600)
-  const minutes = Math.floor((safe % 3600) / 60)
-  if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
-  if (minutes > 0) return `${minutes}m`
-  return `${safe}s`
+/** How far each arrow key moves: up and down by a day, left and right by a week. */
+const ARROW_STEPS: Record<string, number> = {
+  ArrowUp: -1,
+  ArrowDown: 1,
+  ArrowLeft: -7,
+  ArrowRight: 7,
 }
 
 function getLevel(seconds: number, maxSeconds: number): 0 | 1 | 2 | 3 | 4 {
@@ -136,15 +135,9 @@ function buildHeatmapData(
   const gridEnd = new Date(rangeEnd)
   gridEnd.setDate(rangeEnd.getDate() + (6 - rangeEnd.getDay()))
 
-  const rangeStartKey = toLocalDateKey(rangeStart)
-  const rangeEndKey = toLocalDateKey(rangeEnd)
+  const rangeStartKey = getLocalDateKey(rangeStart)
+  const rangeEndKey = getLocalDateKey(rangeEnd)
 
-  const fullFormatter = new Intl.DateTimeFormat(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
   const monthFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' })
 
   const raw: Array<{
@@ -162,7 +155,7 @@ function buildHeatmapData(
   const cursor = new Date(gridStart)
   while (cursor <= gridEnd) {
     const date = new Date(cursor)
-    const dateKey = toLocalDateKey(date)
+    const dateKey = getLocalDateKey(date)
     const inRange = dateKey >= rangeStartKey && dateKey <= rangeEndKey
     const seconds = inRange
       ? Math.max(0, Math.floor(dailyRecords[dateKey]?.totalSeconds ?? 0))
@@ -203,7 +196,7 @@ function buildHeatmapData(
     dateKey: item.dateKey,
     seconds: item.seconds,
     level: item.inRange ? getLevel(item.seconds, max) : 0,
-    formattedDate: fullFormatter.format(item.date),
+    formattedDate: formatFullDate(item.date),
     inRange: item.inRange,
   }))
 
@@ -227,13 +220,42 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
   const { cells, weekCount, monthLabels, activeDays, totalInRangeDays, totalSeconds, description } =
     useMemo(() => buildHeatmapData(dailyRecords, range), [dailyRecords, range])
 
+  const reduceMotion = useReducedMotion()
+  const isFirstView = useEntranceAnimation('heatmap')
+
+  // The grid is one Tab stop; arrow keys move within it.
+  const [focusKey, setFocusKey] = useState<string | null>(null)
+  const inRangeCells = cells.filter((cell) => cell.inRange)
+  const todayKey = getLocalDateKey()
+  const tabStop =
+    inRangeCells.find((cell) => cell.dateKey === focusKey)?.dateKey ??
+    inRangeCells.find((cell) => cell.dateKey === todayKey)?.dateKey ??
+    inRangeCells.at(-1)?.dateKey
+
+  // On narrow screens the grid scrolls, so start at the most recent weeks.
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current
+    if (scroller) scroller.scrollLeft = scroller.scrollWidth
+  }, [range])
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = ARROW_STEPS[event.key]
+    if (!step) return
+    event.preventDefault()
+    const from = (event.target as HTMLElement).dataset.date
+    const next = cells[cells.findIndex((cell) => cell.dateKey === from) + step]
+    if (!next?.inRange) return
+    event.currentTarget.querySelector<HTMLElement>(`[data-date="${next.dateKey}"]`)?.focus()
+  }
+
   const isCompact = weekCount <= 30
   const gridGapClass = isCompact ? 'gap-1.5' : 'gap-[3px]'
   const gridMinWidthClass = isCompact ? 'min-w-[460px]' : 'min-w-[680px]'
   const cellRadiusClass = isCompact ? 'rounded-[4px]' : 'rounded-[3px]'
 
   return (
-    <Card className="bg-[var(--surface-container-low)] ring-1 ring-[var(--outline-variant)]/40">
+    <Card>
       <CardHeader className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <CardTitle className="text-[var(--on-surface)]">
@@ -248,7 +270,7 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
             aria-live="polite"
           >
             {activeCell
-              ? `${activeCell.formattedDate} · ${formatDuration(activeCell.seconds)}`
+              ? `${activeCell.formattedDate} · ${describeTime(activeCell.seconds)}`
               : activeDays === 0
                 ? `No activity in ${selectedLabel}`
                 : `${activeDays} of ${totalInRangeDays} days active · ${formatDuration(totalSeconds)}`}
@@ -281,10 +303,10 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
       </CardHeader>
 
       <CardContent className="flex flex-col gap-3">
-        <div className="w-full overflow-x-auto pb-1">
+        <div ref={scrollerRef} className="w-full overflow-x-auto pb-1">
           <motion.div
             key={range}
-            initial={{ opacity: 0.35 }}
+            initial={reduceMotion ? false : { opacity: 0.35 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
             className={`grid w-full grid-cols-[28px_minmax(0,1fr)] gap-x-2 gap-y-1.5 ${gridMinWidthClass}`}
@@ -328,10 +350,11 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
                 gridTemplateColumns: `repeat(${weekCount}, minmax(0, 1fr))`,
               }}
               role="group"
-              aria-label={`Browsing activity heatmap for ${selectedLabel}`}
+              aria-label={`Browsing activity heatmap for ${selectedLabel}. Use arrow keys to move between days.`}
+              onKeyDown={handleKeyDown}
               onMouseLeave={() => setActiveCell(null)}
             >
-              {cells.map((cell) => {
+              {cells.map((cell, index) => {
                 if (!cell.inRange) {
                   return (
                     <span
@@ -342,22 +365,33 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
                   )
                 }
 
-                const label = `${cell.formattedDate}: ${formatDuration(cell.seconds)}`
+                const label = `${cell.formattedDate}: ${describeTime(cell.seconds)}`
                 const isSelected = activeCell?.dateKey === cell.dateKey
 
                 return (
                   <button
                     key={cell.dateKey}
                     type="button"
+                    data-date={cell.dateKey}
+                    tabIndex={cell.dateKey === tabStop ? 0 : -1}
                     title={label}
                     aria-label={label}
                     onMouseEnter={() => setActiveCell(cell)}
-                    onFocus={() => setActiveCell(cell)}
+                    onFocus={() => {
+                      setActiveCell(cell)
+                      setFocusKey(cell.dateKey)
+                    }}
                     onBlur={() => setActiveCell(null)}
-                    className={`aspect-square w-full cursor-pointer transition-transform focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)] ${cellRadiusClass} ${
+                    className={`aspect-square w-full cursor-pointer transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)] ${cellRadiusClass} ${
                       isSelected ? 'scale-110 ring-1 ring-[var(--on-surface)]/40' : ''
                     }`}
-                    style={{ backgroundColor: HEATMAP_BG[cell.level] }}
+                    style={{
+                      backgroundColor: HEATMAP_BG[cell.level],
+                      // A wave from left to right, the first time the grid is shown.
+                      animation: isFirstView
+                        ? `heatmap-wave 0.2s ease-out ${(Math.floor(index / 7) / weekCount) * 0.2}s backwards`
+                        : undefined,
+                    }}
                   />
                 )
               })}

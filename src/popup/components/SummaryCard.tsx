@@ -1,7 +1,9 @@
 import { PauseCircle } from '@material-symbols-svg/react/rounded/icons/pause-circle'
 import { RadioButtonChecked } from '@material-symbols-svg/react/rounded/icons/radio-button-checked'
 import { Schedule } from '@material-symbols-svg/react/rounded/icons/schedule'
-import { motion } from 'framer-motion'
+import { CountUp } from '../../components/motion/CountUp'
+import { Rise } from '../../components/motion/Rise'
+import { formatClock, formatDayDate, parseDateKey } from '../../lib/format'
 
 interface SummaryCardProps {
   dateKey: string
@@ -9,26 +11,6 @@ interface SummaryCardProps {
   activeDomain: string | null
   currentSessionSeconds: number
   domainCount: number
-}
-
-function formatClock(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds))
-  const hours = Math.floor(safe / 3600)
-  const minutes = Math.floor((safe % 3600) / 60)
-  const seconds = safe % 60
-  return [hours, minutes, seconds]
-    .map((part) => String(part).padStart(2, '0'))
-    .join(':')
-}
-
-function formatReadableDate(dateKey: string): string {
-  const [year, month, day] = dateKey.split('-').map(Number)
-  if (!year || !month || !day) return dateKey
-  return new Intl.DateTimeFormat(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  }).format(new Date(year, month - 1, day))
 }
 
 export function SummaryCard({
@@ -41,17 +23,15 @@ export function SummaryCard({
   const isTracking = Boolean(activeDomain)
 
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, ease: 'easeOut' }}
-      className="rounded-[var(--radius-xl)] bg-[var(--primary-container)] p-4 text-[var(--on-primary-container)]"
+    <Rise>
+    <section
+      className="rounded-[var(--radius-lg)] bg-[var(--primary-container)] p-4 text-[var(--on-primary-container)]"
       aria-label="Today's browsing summary"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-medium opacity-85">
           <Schedule className="h-4 w-4 fill-current" aria-hidden="true" />
-          <span>Today · {formatReadableDate(dateKey)}</span>
+          <span>Today · {formatDayDate(parseDateKey(dateKey))}</span>
         </div>
 
         <div
@@ -77,7 +57,7 @@ export function SummaryCard({
       </div>
 
       <div className="tabular-nums mt-3 text-[36px] leading-none font-semibold tracking-tight">
-        {formatClock(totalSeconds)}
+        <CountUp value={totalSeconds} format={formatClock} />
       </div>
 
       <div className="mt-3 flex items-center justify-between border-t border-[var(--on-primary-container)]/12 pt-2.5 text-xs opacity-90">
@@ -88,6 +68,7 @@ export function SummaryCard({
           {isTracking ? `Session ${formatClock(currentSessionSeconds)}` : 'Idle / unfocused'}
         </span>
       </div>
-    </motion.section>
+    </section>
+    </Rise>
   )
 }

@@ -1,6 +1,7 @@
 import { ArrowDownward } from '@material-symbols-svg/react/rounded/icons/arrow-downward'
 import { ArrowUpward } from '@material-symbols-svg/react/rounded/icons/arrow-upward'
 import { Block } from '@material-symbols-svg/react/rounded/icons/block'
+import { Search } from '@material-symbols-svg/react/rounded/icons/search'
 import { SearchOff } from '@material-symbols-svg/react/rounded/icons/search-off'
 import { UnfoldMore } from '@material-symbols-svg/react/rounded/icons/unfold-more'
 import {
@@ -15,6 +16,7 @@ import {
 } from '@tanstack/react-table'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
   Card,
   CardContent,
@@ -31,12 +33,13 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { formatDuration } from '../../lib/format'
+import { siteColor } from '../../lib/siteColor'
 import type { DomainStats } from '../../types/tracking'
 
 export interface DomainTableProps {
   domains: DomainStats[]
   totalSeconds: number
-  searchQuery: string
   onExcludeDomain: (domain: string) => void
   activeDomain?: string | null
 }
@@ -72,25 +75,14 @@ function isNoisySubdomain(domain: string): boolean {
   return NOISY_SUBDOMAIN_PREFIXES.some((prefix) => normalized.startsWith(prefix))
 }
 
-function formatDuration(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds))
-  const hours = Math.floor(safe / 3600)
-  const minutes = Math.floor((safe % 3600) / 60)
-  const seconds = safe % 60
-
-  if (hours > 0) return `${hours}h ${minutes}m`
-  if (minutes > 0) return `${minutes}m ${seconds}s`
-  return `${seconds}s`
-}
-
 export function DomainTable({
   domains,
   totalSeconds,
-  searchQuery,
   onExcludeDomain,
   activeDomain = null,
 }: DomainTableProps) {
   const [hideNoisy, setHideNoisy] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
   const [sorting, setSorting] = useState<SortingState>([
     { id: 'seconds', desc: true },
   ])
@@ -131,7 +123,12 @@ export function DomainTable({
             const isActive = activeDomain === domain
             return (
               <div className="flex min-w-0 items-center gap-2">
-                <span className="max-w-[260px] truncate font-medium text-[var(--on-surface)]">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-[var(--radius-full)]"
+                  style={{ backgroundColor: siteColor(domain) }}
+                  aria-hidden="true"
+                />
+                <span className="max-w-[140px] truncate md:max-w-[260px] font-medium text-[var(--on-surface)]">
                   {domain}
                 </span>
                 {isActive && (
@@ -153,7 +150,7 @@ export function DomainTable({
             const seconds = info.getValue()
             const share = Math.min(100, Math.round((seconds / denominator) * 100))
             return (
-              <div className="flex min-w-[168px] flex-col gap-1">
+              <div className="flex min-w-[96px] flex-col gap-1 md:min-w-[168px]">
                 <div className="tabular-nums flex items-center justify-between gap-3 text-xs">
                   <span className="font-medium text-[var(--on-surface)]">
                     {formatDuration(seconds)}
@@ -226,7 +223,7 @@ export function DomainTable({
   const visibleRows = table.getRowModel().rows
 
   return (
-    <Card className="bg-[var(--surface-container-low)] ring-0">
+    <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4 border-b border-[var(--outline-variant)]/50 pb-4">
         <div className="space-y-0.5">
           <CardTitle className="text-base font-semibold text-[var(--on-surface)]">
@@ -238,6 +235,22 @@ export function DomainTable({
           </CardDescription>
         </div>
 
+        <div className="flex flex-wrap items-center gap-4">
+        <div className="relative w-56">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 fill-current text-[var(--on-surface-variant)]"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Search domains..."
+            aria-label="Search tracked domains"
+            className="h-9 rounded-[var(--radius-full)] bg-[var(--surface-container-highest)] pl-8 text-sm text-[var(--on-surface)] placeholder:text-[var(--on-surface-variant)]"
+          />
+        </div>
+
         <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[var(--on-surface-variant)] select-none">
           <Switch
             checked={hideNoisy}
@@ -246,6 +259,7 @@ export function DomainTable({
           />
           <span>Hide noisy subdomains</span>
         </label>
+        </div>
       </CardHeader>
 
       <CardContent className="p-0">
@@ -291,7 +305,7 @@ export function DomainTable({
                       <TableHead
                         key={header.id}
                         aria-sort={ariaSort}
-                        className={`h-11 px-4 text-xs font-medium text-[var(--on-surface-variant)] ${
+                        className={`h-11 px-2 md:px-4 ${header.id === 'avgSeconds' ? 'hidden md:table-cell' : ''} text-xs font-medium text-[var(--on-surface-variant)] ${
                           isRightAligned ? 'text-right' : 'text-left'
                         }`}
                       >
@@ -345,7 +359,7 @@ export function DomainTable({
                     return (
                       <TableCell
                         key={cell.id}
-                        className={`px-4 py-3 ${isRightAligned ? 'text-right' : 'text-left'}`}
+                        className={`px-2 py-3 md:px-4 ${cell.column.id === 'avgSeconds' ? 'hidden md:table-cell' : ''} ${isRightAligned ? 'text-right' : 'text-left'}`}
                       >
                         <table.FlexRender cell={cell} />
                       </TableCell>

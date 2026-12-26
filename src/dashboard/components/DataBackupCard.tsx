@@ -37,6 +37,7 @@ import type { UseDashboardDataResult } from '../../hooks/useDashboardData'
 import { useStorageStatus } from '../../hooks/useStorageStatus'
 import { readSessionLog } from '../../lib/sessionLog'
 import type { DailyRecord, SessionLog, TrackingSettings } from '../../types/tracking'
+import { getLocalDateKey } from '../../lib/format'
 import { StorageUsage } from './StorageUsage'
 
 interface DataBackupCardProps {
@@ -50,13 +51,6 @@ const RETENTION_LABELS: Record<RetentionOption, string> = {
   forever: 'Keep Forever',
   '90': '90 Days',
   '365': '1 Year',
-}
-
-function getLocalDateKey(date = new Date()): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -168,7 +162,7 @@ export function DataBackupCard({ data }: DataBackupCardProps) {
   }
 
   return (
-    <Card className="bg-[var(--surface-container-low)] ring-0">
+    <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base text-[var(--on-surface)]">
           <Database className="size-4 fill-current text-[var(--primary)]" aria-hidden="true" />

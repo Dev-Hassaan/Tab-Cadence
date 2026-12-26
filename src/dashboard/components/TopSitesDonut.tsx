@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Cell, Pie, PieChart } from 'recharts'
 import {
   Card,
@@ -14,6 +14,9 @@ import {
   type ChartConfig,
 } from '../../components/ui/chart'
 import type { DomainStats } from '../../types/tracking'
+import { useEntranceAnimation } from '../../hooks/useEntranceAnimation'
+import { formatDuration } from '../../lib/format'
+import { OTHER_COLOR, siteColor } from '../../lib/siteColor'
 import type { Timeframe } from './KpiCards'
 
 export interface TopSitesDonutProps {
@@ -30,42 +33,13 @@ interface SliceItem {
   fill: string
 }
 
-const SLICE_COLORS = [
-  'var(--chart-1)',
-  'var(--chart-2)',
-  'var(--chart-3)',
-  'var(--chart-4)',
-  'var(--chart-5)',
-] as const
-
-const OTHER_COLOR = 'var(--chart-6)'
-
-function formatDuration(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds))
-  const hours = Math.floor(safe / 3600)
-  const minutes = Math.floor((safe % 3600) / 60)
-  if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
-  if (minutes > 0) return `${minutes}m`
-  return `${safe}s`
-}
-
 export function TopSitesDonut({
   domains,
   totalSeconds,
   timeframe = '7d',
 }: TopSitesDonutProps) {
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const [settledKey, setSettledKey] = useState<string | null>(null)
   const animKey = timeframe
-  const shouldAnimate = !prefersReducedMotion && settledKey !== animKey
-
-  useEffect(() => {
-    if (prefersReducedMotion) return
-    const timer = window.setTimeout(() => setSettledKey(animKey), 550)
-    return () => window.clearTimeout(timer)
-  }, [animKey, prefersReducedMotion])
+  const shouldAnimate = useEntranceAnimation(animKey)
 
   const { slices, chartConfig, effectiveTotal } = useMemo(() => {
     const sorted = Object.values(domains)
@@ -94,7 +68,7 @@ export function TopSitesDonut({
       name: entry.domain,
       seconds: entry.seconds,
       percent: Math.round((entry.seconds / computedTotal) * 100),
-      fill: SLICE_COLORS[idx] ?? OTHER_COLOR,
+      fill: siteColor(entry.domain),
     }))
 
     if (otherSeconds > 0) {
@@ -123,7 +97,7 @@ export function TopSitesDonut({
   }, [domains, totalSeconds])
 
   return (
-    <Card className="bg-[var(--surface-container-low)] ring-1 ring-[var(--outline-variant)]/40">
+    <Card>
       <CardHeader>
         <CardTitle className="text-[var(--on-surface)]">Top Sites</CardTitle>
         <CardDescription>Share of active time across domains</CardDescription>

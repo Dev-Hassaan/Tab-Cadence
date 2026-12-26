@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import {
   Card,
@@ -14,6 +14,8 @@ import {
   type ChartConfig,
 } from '../../components/ui/chart'
 import type { DailyRecord } from '../../types/tracking'
+import { useEntranceAnimation } from '../../hooks/useEntranceAnimation'
+import { axisTicks, formatDuration, formatFullDate, getLocalDateKey } from '../../lib/format'
 import type { Timeframe } from './KpiCards'
 
 export interface DailyActivityChartProps {
@@ -35,30 +37,6 @@ const CHART_CONFIG = {
   },
 } satisfies ChartConfig
 
-function toLocalDateKey(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function formatDuration(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds))
-  const hours = Math.floor(safe / 3600)
-  const minutes = Math.floor((safe % 3600) / 60)
-  const seconds = safe % 60
-  if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
-  if (minutes > 0) return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`
-  return `${seconds}s`
-}
-
-function formatYAxisTick(seconds: number): string {
-  if (seconds <= 0) return '0m'
-  if (seconds < 3600) return `${Math.round(seconds / 60)}m`
-  const hours = seconds / 3600
-  return Number.isInteger(hours) ? `${hours}h` : `${hours.toFixed(1)}h`
-}
-
 function buildChartPoints(
   dailyRecords: Record<string, DailyRecord>,
   dayCount: number,
@@ -72,26 +50,19 @@ function buildChartPoints(
       ? { weekday: 'short', day: 'numeric' }
       : { month: 'numeric', day: 'numeric' },
   )
-  const fullFormatter = new Intl.DateTimeFormat(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
-
   const items: ChartPoint[] = []
   let sum = 0
 
   for (let offset = dayCount - 1; offset >= 0; offset -= 1) {
     const day = new Date(today)
     day.setDate(today.getDate() - offset)
-    const dateKey = toLocalDateKey(day)
+    const dateKey = getLocalDateKey(day)
     const seconds = Math.max(0, Math.floor(dailyRecords[dateKey]?.totalSeconds ?? 0))
     sum += seconds
     items.push({
       dateKey,
       shortLabel: shortFormatter.format(day),
-      fullDate: fullFormatter.format(day),
+      fullDate: formatFullDate(day),
       seconds,
     })
   }
@@ -103,18 +74,7 @@ export function DailyActivityChart({
   dailyRecords,
   timeframe,
 }: DailyActivityChartProps) {
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const [settledKey, setSettledKey] = useState<string | null>(null)
-  const shouldAnimate = !prefersReducedMotion && settledKey !== timeframe
-
-  useEffect(() => {
-    if (prefersReducedMotion) return
-    const timer = window.setTimeout(() => setSettledKey(timeframe), 550)
-    return () => window.clearTimeout(timer)
-  }, [timeframe, prefersReducedMotion])
-
+  const shouldAnimate = useEntranceAnimation(timeframe)
   const dayCount = timeframe === '30d' ? 30 : 7
 
   const { points, periodTotalSeconds } = useMemo(
@@ -122,8 +82,10 @@ export function DailyActivityChart({
     [dailyRecords, dayCount],
   )
 
+  const ticks = axisTicks(Math.max(...points.map((point) => point.seconds)))
+
   return (
-    <Card className="bg-[var(--surface-container-low)] ring-1 ring-[var(--outline-variant)]/40">
+    <Card>
       <CardHeader className="flex flex-row items-start justify-between gap-4">
         <div>
           <CardTitle className="text-[var(--on-surface)]">Daily Activity</CardTitle>
@@ -135,16 +97,16 @@ export function DailyActivityChart({
           {formatDuration(periodTotalSeconds)}
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex-1">
         <ChartContainer
           config={CHART_CONFIG}
           initialDimension={{ width: 640, height: 260 }}
-          className="aspect-auto h-[260px] w-full"
+          className="aspect-auto h-full min-h-[260px] w-full"
           aria-label={`Bar chart showing daily active browsing time over the last ${dayCount} days`}
         >
           <BarChart
             data={points}
-            margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+            margin={{ top: 8, right: 8, left: -4, bottom: 0 }}
           >
             <CartesianGrid
               vertical={false}
@@ -165,7 +127,9 @@ export function DailyActivityChart({
               tickLine={false}
               axisLine={false}
               width={48}
-              tickFormatter={formatYAxisTick}
+              ticks={ticks}
+              domain={[0, ticks[ticks.length - 1]]}
+              tickFormatter={(value: number) => (value ? formatDuration(value) : '0')}
               tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }}
             />
             <ChartTooltip

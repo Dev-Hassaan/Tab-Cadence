@@ -5,6 +5,7 @@ import { Palette } from '@material-symbols-svg/react/rounded/icons/palette'
 import { Schedule } from '@material-symbols-svg/react/rounded/icons/schedule'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
+import { Rise } from '../../components/motion/Rise'
 import {
   Card,
   CardContent,
@@ -122,7 +123,8 @@ export function SettingsPage({ data }: SettingsPageProps) {
         </p>
       </header>
 
-      <Card className="bg-[var(--surface-container-low)] ring-0">
+      <Rise order={0}>
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base text-[var(--on-surface)]">
             <Schedule className="size-4 fill-current text-[var(--primary)]" aria-hidden="true" />
@@ -197,8 +199,10 @@ export function SettingsPage({ data }: SettingsPageProps) {
           </div>
         </CardContent>
       </Card>
+      </Rise>
 
-      <Card className="bg-[var(--surface-container-low)] ring-0">
+      <Rise order={1}>
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base text-[var(--on-surface)]">
             <Block className="size-4 fill-current text-[var(--primary)]" aria-hidden="true" />
@@ -257,8 +261,10 @@ export function SettingsPage({ data }: SettingsPageProps) {
           )}
         </CardContent>
       </Card>
+      </Rise>
 
-      <Card className="bg-[var(--surface-container-low)] ring-0">
+      <Rise order={2}>
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base text-[var(--on-surface)]">
             <Palette className="size-4 fill-current text-[var(--primary)]" aria-hidden="true" />
@@ -299,8 +305,11 @@ export function SettingsPage({ data }: SettingsPageProps) {
           </div>
         </CardContent>
       </Card>
+      </Rise>
 
-      <DataBackupCard data={data} />
+      <Rise order={3}>
+        <DataBackupCard data={data} />
+      </Rise>
     </section>
   )
 }
