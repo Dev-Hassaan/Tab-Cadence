@@ -8,39 +8,31 @@ import { CountUp } from '../../components/motion/CountUp'
 import { Rise } from '../../components/motion/Rise'
 import { Card, CardContent } from '../../components/ui/card'
 import { formatDuration } from '../../lib/format'
+import type { Period } from '../../lib/period'
+import { percentChange } from '../../lib/summary'
 import { GoalRing } from './GoalRing'
-
-export type Timeframe = 'today' | '7d' | '30d'
 
 export interface KpiCardsProps {
   totalSeconds: number
   previousTotalSeconds: number
   topDomain: { domain: string; seconds: number } | null
+  listeningSeconds: number
   totalVisits: number
-  timeframe: Timeframe
+  period: Period
   /** Today against the daily budget, when rewards are on and a budget is set. */
   goal?: { seconds: number; budgetSeconds: number }
-}
-
-function getPreviousPeriodLabel(timeframe: Timeframe): string {
-  if (timeframe === 'today') return 'vs all of yesterday'
-  if (timeframe === '7d') return 'vs prev 7d'
-  return 'vs prev 30d'
 }
 
 export function KpiCards({
   totalSeconds,
   previousTotalSeconds,
   topDomain,
+  listeningSeconds,
   totalVisits,
-  timeframe,
+  period,
   goal,
 }: KpiCardsProps) {
-  const hasPrevious = previousTotalSeconds > 0
-  const deltaPct = hasPrevious
-    ? Math.round(((totalSeconds - previousTotalSeconds) / previousTotalSeconds) * 100)
-    : null
-  const periodLabel = getPreviousPeriodLabel(timeframe)
+  const deltaPct = percentChange(totalSeconds, previousTotalSeconds)
 
   const topSharePct =
     topDomain && totalSeconds > 0
@@ -65,7 +57,7 @@ export function KpiCards({
           </div>
 
           <div className="tabular-nums text-3xl leading-none font-semibold tracking-tight">
-            <CountUp value={totalSeconds} format={formatDuration} replayKey={timeframe} />
+            <CountUp value={totalSeconds} format={formatDuration} replayKey={period.key} />
           </div>
 
           <div className="flex items-center gap-1.5 text-xs font-medium">
@@ -83,11 +75,17 @@ export function KpiCards({
                   <Remove className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 )}
                 <span>
-                  {deltaPct > 0 ? `+${deltaPct}%` : `${deltaPct}%`} {periodLabel}
+                  {deltaPct > 0 ? `+${deltaPct}%` : `${deltaPct}%`} {period.compareLabel}
                 </span>
               </span>
             )}
           </div>
+
+          {listeningSeconds > 0 && (
+            <div className="tabular-nums text-xs opacity-85">
+              Listening {formatDuration(listeningSeconds)}
+            </div>
+          )}
         </CardContent>
       </Card>
       </Rise>
@@ -127,7 +125,7 @@ export function KpiCards({
             <CountUp
               value={safeVisits}
               format={(value) => Math.round(value).toLocaleString()}
-              replayKey={timeframe}
+              replayKey={period.key}
             />{' '}
             <span className="text-base font-medium text-[var(--on-surface-variant)]">
               {safeVisits === 1 ? 'visit' : 'visits'}

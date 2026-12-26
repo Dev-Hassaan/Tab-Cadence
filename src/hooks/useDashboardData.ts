@@ -9,8 +9,7 @@ import type {
   ThemePreference,
   TrackingSettings,
 } from '../types/tracking'
-import { getLocalDateKey } from '../lib/format'
-import { liveSecondsSince } from '../lib/liveTime'
+import { withLiveSession } from '../lib/liveTime'
 
 const DEFAULT_SETTINGS: TrackingSettings = {
   idleTimeoutSeconds: 60,
@@ -229,49 +228,13 @@ export function useDashboardData(): UseDashboardDataResult {
     }
   }, [isPreviewMode])
 
-  const dailyRecords = useMemo<Record<string, DailyRecord>>(() => {
-    const activeDomain = activeSession.isPaused || settings.isTrackingPaused
-      ? null
-      : activeSession.domain
-    const lastTick = activeSession.lastTickTimestamp
-
-    if (!activeDomain || lastTick === null) {
-      return rawDailyRecords
-    }
-
-    const liveDelta = liveSecondsSince(lastTick, now)
-    if (liveDelta === 0) {
-      return rawDailyRecords
-    }
-
-    const todayKey = getLocalDateKey(new Date(now))
-    const baseToday = rawDailyRecords[todayKey] ?? {
-      date: todayKey,
-      totalSeconds: 0,
-      domains: {},
-    }
-    const existingDomain = baseToday.domains[activeDomain] ?? {
-      domain: activeDomain,
-      seconds: 0,
-      visits: 1,
-      lastVisited: now,
-    }
-
-    return {
-      ...rawDailyRecords,
-      [todayKey]: {
-        date: todayKey,
-        totalSeconds: baseToday.totalSeconds + liveDelta,
-        domains: {
-          ...baseToday.domains,
-          [activeDomain]: {
-            ...existingDomain,
-            seconds: existingDomain.seconds + liveDelta,
-          },
-        },
-      },
-    }
-  }, [rawDailyRecords, activeSession, settings.isTrackingPaused, now])
+  const dailyRecords = useMemo(
+    () =>
+      settings.isTrackingPaused
+        ? rawDailyRecords
+        : withLiveSession(rawDailyRecords, activeSession, now),
+    [rawDailyRecords, activeSession, settings.isTrackingPaused, now],
+  )
 
   const activeDomain =
     activeSession.isPaused || settings.isTrackingPaused ? null : activeSession.domain

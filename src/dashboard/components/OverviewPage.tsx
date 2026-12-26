@@ -1,18 +1,11 @@
 import { Public } from '@material-symbols-svg/react/rounded/icons/public'
 import { useCallback, useMemo, useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { UseDashboardDataResult } from '../../hooks/useDashboardData'
 import { Rise } from '../../components/motion/Rise'
 import { useStorageStatus } from '../../hooks/useStorageStatus'
-import { recentDateKeys } from '../../lib/format'
+import { buildPeriod, type CustomRange, type Timeframe } from '../../lib/period'
 import { useRewards } from '../../hooks/useRewards'
 import { overLimitSites } from '../../lib/rewards'
 import { summarize } from '../../lib/summary'
@@ -21,25 +14,15 @@ import { Celebration } from './Celebration'
 import { RewardsStrip } from './RewardsStrip'
 import { DailyActivityChart } from './DailyActivityChart'
 import { DomainTable } from './DomainTable'
-import { KpiCards, type Timeframe } from './KpiCards'
+import { DetailPanel, type Detail } from './DetailPanel'
+import { KpiCards } from './KpiCards'
+import { PeriodPicker } from './PeriodPicker'
 import { Snackbar } from './Snackbar'
 import { SaveErrorNotice } from './StorageUsage'
 import { TopSitesDonut } from './TopSitesDonut'
 
 export interface OverviewPageProps {
   data: UseDashboardDataResult
-}
-
-const TIMEFRAME_DAYS: Record<Timeframe, number> = {
-  today: 1,
-  '7d': 7,
-  '30d': 30,
-}
-
-const TIMEFRAME_LABELS: Record<Timeframe, string> = {
-  today: 'Today',
-  '7d': '7 Days',
-  '30d': '30 Days',
 }
 
 function OverviewSkeleton() {
@@ -62,20 +45,29 @@ function OverviewSkeleton() {
 
 export function OverviewPage({ data }: OverviewPageProps) {
   const [timeframe, setTimeframe] = useState<Timeframe>('7d')
+  const [custom, setCustom] = useState<CustomRange>({ from: '', to: '' })
+  const [group, setGroup] = useState(true)
+  const [detail, setDetail] = useState<Detail | null>(null)
   const [notice, setNotice] = useState<{ message: string; undo?: string } | null>(null)
   const closeNotice = useCallback(() => setNotice(null), [])
   const { saveError } = useStorageStatus(null)
 
-  const dayCount = TIMEFRAME_DAYS[timeframe]
+  const period = buildPeriod(timeframe, custom)
+  const { keys, previousKeys } = period
+  // `period.key` stands for the dates, which are rebuilt on every render.
   const summary = useMemo(
-    () => summarize(data.dailyRecords, recentDateKeys(dayCount)),
-    [data.dailyRecords, dayCount],
+    () => summarize(data.dailyRecords, keys, group),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data.dailyRecords, period.key, group],
   )
-  const previousTotalSeconds = useMemo(
-    () => summarize(data.dailyRecords, recentDateKeys(dayCount, dayCount)).totalSeconds,
-    [data.dailyRecords, dayCount],
+  const previous = useMemo(
+    () => summarize(data.dailyRecords, previousKeys, group),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data.dailyRecords, period.key, group],
   )
-  const top = summary.domainsList[0]
+  const top = summary.sites[0]
+  const selectDay = useCallback((dateKey: string) => setDetail({ type: 'day', dateKey }), [])
+  const selectSite = useCallback((domain: string) => setDetail({ type: 'site', domain }), [])
 
   const rewards = useRewards(data)
   const { rewardsEnabled, dailyBudgetMinutes } = data.settings
@@ -91,7 +83,7 @@ export function OverviewPage({ data }: OverviewPageProps) {
   const closeUnlockNotice = useCallback(() => clearJustUnlocked([]), [clearJustUnlocked])
 
   const hasAnyHistory = Object.keys(data.dailyRecords).length > 0
-  const hasTimeframeData = summary.totalSeconds > 0 && summary.domainsList.length > 0
+  const hasTimeframeData = summary.totalSeconds > 0 && summary.sites.length > 0
 
   const handleExcludeDomain = (domain: string) => {
     const normalized = domain.trim().toLowerCase()
@@ -142,28 +134,12 @@ export function OverviewPage({ data }: OverviewPageProps) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Select
-            value={timeframe}
-            onValueChange={(value) => {
-              if (value === 'today' || value === '7d' || value === '30d') {
-                setTimeframe(value)
-              }
-            }}
-          >
-            <SelectTrigger
-              aria-label="Select timeframe"
-              className="h-9 min-w-[116px] rounded-[var(--radius-full)] bg-[var(--surface-container-low)] px-3.5 text-sm font-medium text-[var(--on-surface)]"
-            >
-              <SelectValue>{TIMEFRAME_LABELS[timeframe]}</SelectValue>
-            </SelectTrigger>
-            <SelectContent align="end">
-              <SelectItem value="today">Today</SelectItem>
-              <SelectItem value="7d">7 Days</SelectItem>
-              <SelectItem value="30d">30 Days</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        <PeriodPicker
+          timeframe={timeframe}
+          custom={custom}
+          onTimeframeChange={setTimeframe}
+          onCustomChange={setCustom}
+        />
       </header>
 
       {saveError && <SaveErrorNotice message={saveError} />}
@@ -174,10 +150,11 @@ export function OverviewPage({ data }: OverviewPageProps) {
         <>
           <KpiCards
             totalSeconds={summary.totalSeconds}
-            previousTotalSeconds={previousTotalSeconds}
+            previousTotalSeconds={previous.totalSeconds}
+            listeningSeconds={summary.listeningSeconds}
             topDomain={top ? { domain: top.domain, seconds: top.seconds } : null}
             totalVisits={summary.totalVisits}
-            timeframe={timeframe}
+            period={period}
             goal={goal}
           />
 
@@ -199,7 +176,7 @@ export function OverviewPage({ data }: OverviewPageProps) {
                 </div>
                 <h2 className="text-base font-semibold text-[var(--on-surface)]">
                   {hasAnyHistory
-                    ? `No activity recorded in ${TIMEFRAME_LABELS[timeframe]}`
+                    ? `No activity recorded in ${period.label}`
                     : 'No browsing activity tracked yet'}
                 </h2>
                 <p className="mt-1 max-w-md text-sm text-[var(--on-surface-variant)]">
@@ -215,27 +192,32 @@ export function OverviewPage({ data }: OverviewPageProps) {
             <div className="lift grid lg:col-span-2">
               <DailyActivityChart
                 dailyRecords={data.dailyRecords}
-                timeframe={timeframe}
+                period={period}
+                onSelectDay={selectDay}
               />
             </div>
             <div className="lift grid">
               <TopSitesDonut
-                domains={summary.domains}
+                sites={summary.sites}
                 totalSeconds={summary.totalSeconds}
-                timeframe={timeframe}
+                periodKey={period.key}
               />
             </div>
           </Rise>
 
           <Rise order={4} className="lift">
-            <ActivityHeatmap dailyRecords={data.dailyRecords} />
+            <ActivityHeatmap dailyRecords={data.dailyRecords} onSelectDay={selectDay} />
           </Rise>
 
           {hasTimeframeData && (
             <Rise order={5}>
             <DomainTable
-              domains={summary.domainsList}
+              sites={summary.sites}
+              previousSites={previous.sites}
               totalSeconds={summary.totalSeconds}
+              group={group}
+              onGroupChange={setGroup}
+              onSelectSite={selectSite}
               onExcludeDomain={handleExcludeDomain}
               activeDomain={data.activeDomain}
             />
@@ -243,6 +225,15 @@ export function OverviewPage({ data }: OverviewPageProps) {
           )}
         </>
       )}
+
+      <DetailPanel
+        detail={detail}
+        dailyRecords={data.dailyRecords}
+        period={period}
+        group={group}
+        onSelect={setDetail}
+        onClose={() => setDetail(null)}
+      />
 
       {rewardsEnabled && unlockedNames.length > 0 && (
         <>

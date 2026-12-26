@@ -17,12 +17,12 @@ import type { DomainStats } from '../../types/tracking'
 import { useEntranceAnimation } from '../../hooks/useEntranceAnimation'
 import { formatDuration } from '../../lib/format'
 import { OTHER_COLOR, siteColor } from '../../lib/siteColor'
-import type { Timeframe } from './KpiCards'
 
 export interface TopSitesDonutProps {
-  domains: Record<string, DomainStats>
+  /** Longest first, already grouped. */
+  sites: DomainStats[]
   totalSeconds: number
-  timeframe?: Timeframe
+  periodKey: string
 }
 
 interface SliceItem {
@@ -34,17 +34,15 @@ interface SliceItem {
 }
 
 export function TopSitesDonut({
-  domains,
+  sites,
   totalSeconds,
-  timeframe = '7d',
+  periodKey,
 }: TopSitesDonutProps) {
-  const animKey = timeframe
+  const animKey = periodKey
   const shouldAnimate = useEntranceAnimation(animKey)
 
   const { slices, chartConfig, effectiveTotal } = useMemo(() => {
-    const sorted = Object.values(domains)
-      .filter((entry) => entry.seconds > 0)
-      .toSorted((a, b) => b.seconds - a.seconds)
+    const sorted = sites.filter((entry) => entry.seconds > 0)
 
     const computedTotal =
       totalSeconds > 0
@@ -94,7 +92,7 @@ export function TopSitesDonut({
       chartConfig: config,
       effectiveTotal: computedTotal,
     }
-  }, [domains, totalSeconds])
+  }, [sites, totalSeconds])
 
   return (
     <Card>

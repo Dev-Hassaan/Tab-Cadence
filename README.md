@@ -20,12 +20,14 @@ Everything stays on your computer inside Chrome's local storage (`chrome.storage
 - **Opens the full dashboard cleanly:** Clicking **Dashboard** in the popup focuses your already-open Dashboard tab instead of opening duplicates.
 
 ### Full-Page Dashboard (`#/dashboard`)
-- **Timeframe switcher:** Switch between **Today**, **7 Days**, and **30 Days**.
+- **Timeframe switcher:** **Today**, **7 Days**, **30 Days**, **90 Days**, **1 Year** or a custom date range, each compared with the same number of days before it.
+- **Day and site panels:** Click a bar or heatmap square to see that day. Click a site to see its trend and subdomains.
+- **Listening time:** Shown as one line in the total time card when there is any.
 - **Summary cards (KPIs):** Shows **Total Active Time** (with a comparison tag vs. the previous period), **Top Domain** (with share `%`), and a **Focus Snapshot** (total visits and average time per visit).
-- **Daily Activity Bar Chart:** Shows daily active time (7 days on **Today** / **7 Days**, 30 days on **30 Days**) with rounded Google Blue bars and hover tooltips.
+- **Daily Activity Bar Chart:** Daily active time for the chosen period (the last 7 days on **Today**), with a dashed line for the daily average. Days with nothing tracked are left out of the average.
 - **Top Sites Donut Chart:** Breaks down your top 5 domains plus **Other** for the selected timeframe with a centered total and side legend.
 - **Activity Heatmap:** Shows the last 12 months, last 6 months, or a calendar year, shaded in 4 tones of Google Blue, with date and time readouts on hover or focus. It is one Tab stop; arrow keys move between days.
-- **Sortable Domain Table:** Has its own search box, and lets you sort by **Domain**, **Time** (with progress bar), **Visits**, or **Avg / Visit**, hide noisy subdomains (like `accounts.google.com` or `auth.github.com`), and exclude any site in one click, with **Undo**.
+- **Sortable Domain Table:** Search, sort by **Domain**, **Time**, **Visits** or **Avg / Visit**, see rise and fall against the previous period, and exclude any site in one click, with **Undo**. **Group subdomains** (on by default) puts `docs.google.com` under `google.com` with rows you can expand; the donut and top site follow it.
 - **Consistent and calm:** Each site keeps the same color everywhere. Cards rise in, numbers count up and charts grow when you open a page or change the period, never on the live timer. **Reduce Motion** turns this off.
 
 ### Goals, Streaks & Badges
@@ -86,7 +88,7 @@ Tab Cadence asks for only the four minimal permissions declared in `manifest.jso
 ### Tech Stack
 
 - **UI:** React 19, TypeScript, Tailwind CSS v4
-- **Routing & Tables:** `react-router-dom` (`HashRouter` — URL-hash routing that works cleanly inside `chrome-extension://` pages), `@tanstack/react-table` v9
+- **Routing & Tables:** `react-router-dom` (`HashRouter` — URL-hash routing that works cleanly inside `chrome-extension://` pages), `@tanstack/react-table` v9, `tldts` (main domain of a hostname)
 - **Charts & Components:** Recharts, `shadcn/ui` primitives (built on Base UI)
 - **Motion & Icons:** Framer Motion, `@material-symbols-svg/react` (`/rounded` icons only)
 - **Build & Tooling:** Vite 8, Oxlint
@@ -165,7 +167,12 @@ src/hooks/useDashboardData.ts      ← Dashboard hook (1s live timer + message h
 | `src/components/motion/` | `Rise` (card entrance) and `CountUp` (numbers) |
 | `src/lib/format.ts` | Shared durations, dates, and chart axis steps |
 | `src/lib/siteColor.ts` | One fixed color per site name |
-| `src/lib/summary.ts` | Totals per site over a set of days |
+| `src/lib/summary.ts` | Totals per site over a set of days, grouped by main domain (`tldts`) |
+| `src/lib/period.ts` | Dates for each timeframe and the period before it |
+| `src/lib/heatmap.ts` | Heatmap cells, month labels and range options |
+| `src/dashboard/components/DetailPanel.tsx` | Side panel for one day or one site |
+| `src/dashboard/components/PeriodPicker.tsx` | Timeframe menu and custom date fields |
+| `src/dashboard/components/SubdomainRow.tsx`, `ChangeBadge.tsx` | Table rows for subdomains and rise/fall arrows |
 | `src/hooks/useEntranceAnimation.ts` | Lets charts animate once, not on live updates |
 | `src/dashboard/components/Snackbar.tsx` | Bottom notice with Undo |
 | `src/components/ui/alert-dialog.tsx` | Confirmation dialog primitive (used for Clear All History) |
@@ -175,7 +182,7 @@ src/hooks/useDashboardData.ts      ← Dashboard hook (1s live timer + message h
 | `src/components/ui/input.tsx` | Text input primitive (search & excluded domain entry) |
 | `src/components/ui/select.tsx` | Dropdown select primitive (uses Material Symbols arrows & check icons) |
 | `src/components/ui/skeleton.tsx` | Loading placeholder primitive |
-| `src/components/ui/switch.tsx` | Toggle switch primitive (pause tracking & hide noisy subdomains) |
+| `src/components/ui/switch.tsx` | Toggle switch primitive (pause tracking & group subdomains) |
 | `src/components/ui/table.tsx` | Data table primitive used by `DomainTable.tsx` |
 | `src/popup/main.tsx` | Mounts `#tab-cadence-root` with `tokens.css` |
 | `src/popup/Popup.tsx` | Fixed 400px M3 shell with overflow containment and reduced-motion support |
@@ -190,7 +197,7 @@ src/hooks/useDashboardData.ts      ← Dashboard hook (1s live timer + message h
 | `src/dashboard/components/DailyActivityChart.tsx` | 7-day / 30-day Recharts bar chart with rounded Google Blue bars and tooltips |
 | `src/dashboard/components/TopSitesDonut.tsx` | Top 5 + "Other" Recharts donut chart with center total and side legend |
 | `src/dashboard/components/ActivityHeatmap.tsx` | Tonal Google Blue heatmap with hover, focus, and arrow keys |
-| `src/dashboard/components/DomainTable.tsx` | Sortable, searchable `@tanstack/react-table` breakdown with Hide noisy subdomains switch and quick Exclude button |
+| `src/dashboard/components/DomainTable.tsx` | Sortable, searchable `@tanstack/react-table` breakdown with Group subdomains switch and quick Exclude button |
 | `src/dashboard/components/SettingsPage.tsx` | Single-column settings layout for Tracking & Idle, Excluded Domains, and Appearance |
 | `src/dashboard/components/DataBackupCard.tsx` | Auto-Prune setting, JSON Export/Import with feedback, and Clear All History confirmation dialog |
 
@@ -275,9 +282,9 @@ All UI writes go through messages handled inside the service worker's serialized
 - [ ] Clicking **Dashboard** in the `400px` popup opens `dashboard.html#/dashboard` in a full browser tab (and clicking again focuses the existing tab).
 - [ ] No white flash appears when opening `dashboard.html` in Dark Mode, and both Light/Dark themes match Google Blue tokens without `400px` clipping.
 - [ ] Switching between `#/dashboard` and `#/settings` works smoothly and survives page refresh.
-- [ ] Timeframe switcher (`Today`, `7 Days`, `30 Days`) updates KPIs, Bar Chart, Donut Chart, and Domain Table accurately.
+- [ ] Timeframe switcher (`Today` to `1 Year` and `Custom`) updates KPIs, Bar Chart, Donut Chart, and Domain Table accurately.
 - [ ] Activity Heatmap shows local `YYYY-MM-DD` daily totals with working hover/focus readouts.
-- [ ] Domain Table sorting, search filtering, **Hide noisy subdomains**, and quick **Exclude** all work.
+- [ ] Domain Table sorting, search filtering, **Group subdomains**, and quick **Exclude** all work.
 - [ ] Visiting `chrome-extension://` pages (including the dashboard itself) is never tracked.
 - [ ] Changing **Idle Timeout**, toggling **Pause All Tracking**, or adding an **Excluded Domain** takes effect immediately without reloading the extension.
 - [ ] Exporting JSON, clearing history (via confirmation dialog), and importing the JSON backup restores all records cleanly.

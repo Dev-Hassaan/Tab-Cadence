@@ -15,19 +15,13 @@ import {
   SelectValue,
 } from '../../components/ui/select'
 import { useEntranceAnimation } from '../../hooks/useEntranceAnimation'
-import { formatDuration, formatFullDate, getLocalDateKey } from '../../lib/format'
+import { formatDuration, getLocalDateKey } from '../../lib/format'
+import { buildHeatmapData, buildRangeOptions, type HeatmapCell } from '../../lib/heatmap'
 import type { DailyRecord } from '../../types/tracking'
 
 export interface ActivityHeatmapProps {
   dailyRecords: Record<string, DailyRecord>
-}
-
-interface HeatmapCell {
-  dateKey: string
-  seconds: number
-  level: 0 | 1 | 2 | 3 | 4
-  formattedDate: string
-  inRange: boolean
+  onSelectDay: (dateKey: string) => void
 }
 
 const HEATMAP_BG: Record<0 | 1 | 2 | 3 | 4, string> = {
@@ -51,167 +45,7 @@ const ARROW_STEPS: Record<string, number> = {
   ArrowRight: 7,
 }
 
-function getLevel(seconds: number, maxSeconds: number): 0 | 1 | 2 | 3 | 4 {
-  if (seconds <= 0 || maxSeconds <= 0) return 0
-  const ratio = seconds / maxSeconds
-  if (ratio <= 0.25) return 1
-  if (ratio <= 0.5) return 2
-  if (ratio <= 0.75) return 3
-  return 4
-}
-
-function getRangeBounds(range: string): {
-  rangeStart: Date
-  rangeEnd: Date
-  description: string
-} {
-  const today = new Date()
-  today.setHours(12, 0, 0, 0)
-
-  if (range.startsWith('year-')) {
-    const year = Number(range.slice(5))
-    if (Number.isInteger(year) && year >= 2000 && year <= 2100) {
-      return {
-        rangeStart: new Date(year, 0, 1, 12, 0, 0, 0),
-        rangeEnd: new Date(year, 11, 31, 12, 0, 0, 0),
-        description: `Daily browsing intensity across ${year}`,
-      }
-    }
-  }
-
-  if (range === '6m') {
-    const start = new Date(today)
-    start.setDate(today.getDate() - 181)
-    return {
-      rangeStart: start,
-      rangeEnd: today,
-      description: 'Daily browsing intensity over the last 6 months',
-    }
-  }
-
-  const start = new Date(today)
-  start.setDate(today.getDate() - 364)
-  return {
-    rangeStart: start,
-    rangeEnd: today,
-    description: 'Daily browsing intensity over the last 12 months',
-  }
-}
-
-function buildRangeOptions(dailyRecords: Record<string, DailyRecord>) {
-  const currentYear = new Date().getFullYear()
-  const years = new Set<number>([currentYear])
-
-  for (const dateKey of Object.keys(dailyRecords)) {
-    const match = /^(\d{4})-\d{2}-\d{2}$/.exec(dateKey)
-    if (match) {
-      const year = Number(match[1])
-      if (year >= 2000 && year <= currentYear) {
-        years.add(year)
-      }
-    }
-  }
-
-  const sortedYears = Array.from(years).sort((a, b) => b - a)
-  return [
-    { value: '1y', label: 'Last 12 Months' },
-    { value: '6m', label: 'Last 6 Months' },
-    ...sortedYears.map((year) => ({
-      value: `year-${year}`,
-      label: String(year),
-    })),
-  ]
-}
-
-function buildHeatmapData(
-  dailyRecords: Record<string, DailyRecord>,
-  range: string,
-) {
-  const { rangeStart, rangeEnd, description } = getRangeBounds(range)
-
-  // Snap grid start back to Sunday and grid end forward to Saturday.
-  const gridStart = new Date(rangeStart)
-  gridStart.setDate(rangeStart.getDate() - rangeStart.getDay())
-  const gridEnd = new Date(rangeEnd)
-  gridEnd.setDate(rangeEnd.getDate() + (6 - rangeEnd.getDay()))
-
-  const rangeStartKey = getLocalDateKey(rangeStart)
-  const rangeEndKey = getLocalDateKey(rangeEnd)
-
-  const monthFormatter = new Intl.DateTimeFormat(undefined, { month: 'short' })
-
-  const raw: Array<{
-    dateKey: string
-    seconds: number
-    date: Date
-    inRange: boolean
-  }> = []
-
-  let max = 0
-  let active = 0
-  let sum = 0
-  let totalInRangeDays = 0
-
-  const cursor = new Date(gridStart)
-  while (cursor <= gridEnd) {
-    const date = new Date(cursor)
-    const dateKey = getLocalDateKey(date)
-    const inRange = dateKey >= rangeStartKey && dateKey <= rangeEndKey
-    const seconds = inRange
-      ? Math.max(0, Math.floor(dailyRecords[dateKey]?.totalSeconds ?? 0))
-      : 0
-
-    if (inRange) {
-      totalInRangeDays += 1
-      if (seconds > max) max = seconds
-      if (seconds > 0) active += 1
-      sum += seconds
-    }
-
-    raw.push({ dateKey, seconds, date, inRange })
-    cursor.setDate(cursor.getDate() + 1)
-  }
-
-  const weekCount = Math.ceil(raw.length / 7)
-  const months: string[] = []
-  let previousMonth = -1
-  let lastLabelWeek = -10
-
-  for (let week = 0; week < weekCount; week += 1) {
-    const slice = raw.slice(week * 7, week * 7 + 7)
-    const anchor = slice.find((item) => item.inRange && item.date.getDate() <= 7) ??
-      (week === 0 ? slice.find((item) => item.inRange) : undefined)
-    const month = anchor ? anchor.date.getMonth() : -1
-
-    if (anchor && month !== previousMonth && week - lastLabelWeek >= 3) {
-      months.push(monthFormatter.format(anchor.date))
-      previousMonth = month
-      lastLabelWeek = week
-    } else {
-      months.push('')
-    }
-  }
-
-  const cells: HeatmapCell[] = raw.map((item) => ({
-    dateKey: item.dateKey,
-    seconds: item.seconds,
-    level: item.inRange ? getLevel(item.seconds, max) : 0,
-    formattedDate: formatFullDate(item.date),
-    inRange: item.inRange,
-  }))
-
-  return {
-    cells,
-    weekCount,
-    monthLabels: months,
-    activeDays: active,
-    totalInRangeDays,
-    totalSeconds: sum,
-    description,
-  }
-}
-
-export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
+export function ActivityHeatmap({ dailyRecords, onSelectDay }: ActivityHeatmapProps) {
   const [range, setRange] = useState<string>('1y')
   const [activeCell, setActiveCell] = useState<HeatmapCell | null>(null)
 
@@ -403,6 +237,10 @@ export function ActivityHeatmap({ dailyRecords }: ActivityHeatmapProps) {
                     data-date={cell.dateKey}
                     tabIndex={cell.dateKey === tabStop ? 0 : -1}
                     aria-label={label}
+                    onClick={() => {
+                      hideCell()
+                      onSelectDay(cell.dateKey)
+                    }}
                     onMouseEnter={(event) => showCell(cell, event.currentTarget)}
                     onFocus={(event) => {
                       showCell(cell, event.currentTarget)

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from 'recharts'
 import {
   Card,
   CardContent,
@@ -15,12 +15,14 @@ import {
 } from '../../components/ui/chart'
 import type { DailyRecord } from '../../types/tracking'
 import { useEntranceAnimation } from '../../hooks/useEntranceAnimation'
-import { axisTicks, formatDuration, formatFullDate, getLocalDateKey } from '../../lib/format'
-import type { Timeframe } from './KpiCards'
+import { axisTicks, formatDuration, formatFullDate, parseDateKey, recentDateKeys } from '../../lib/format'
+import type { Period } from '../../lib/period'
+import { averageTracked } from '../../lib/summary'
 
 export interface DailyActivityChartProps {
   dailyRecords: Record<string, DailyRecord>
-  timeframe: Timeframe
+  period: Period
+  onSelectDay: (dateKey: string) => void
 }
 
 interface ChartPoint {
@@ -39,48 +41,39 @@ const CHART_CONFIG = {
 
 function buildChartPoints(
   dailyRecords: Record<string, DailyRecord>,
-  dayCount: number,
+  keys: string[],
 ): { points: ChartPoint[]; periodTotalSeconds: number } {
-  const today = new Date()
-  today.setHours(12, 0, 0, 0)
-
   const shortFormatter = new Intl.DateTimeFormat(
     undefined,
-    dayCount === 7
-      ? { weekday: 'short', day: 'numeric' }
-      : { month: 'numeric', day: 'numeric' },
+    keys.length <= 7 ? { weekday: 'short', day: 'numeric' } : { month: 'numeric', day: 'numeric' },
   )
-  const items: ChartPoint[] = []
   let sum = 0
-
-  for (let offset = dayCount - 1; offset >= 0; offset -= 1) {
-    const day = new Date(today)
-    day.setDate(today.getDate() - offset)
-    const dateKey = getLocalDateKey(day)
+  const points = keys.map((dateKey) => {
+    const day = parseDateKey(dateKey)
     const seconds = Math.max(0, Math.floor(dailyRecords[dateKey]?.totalSeconds ?? 0))
     sum += seconds
-    items.push({
-      dateKey,
-      shortLabel: shortFormatter.format(day),
-      fullDate: formatFullDate(day),
-      seconds,
-    })
-  }
+    return { dateKey, shortLabel: shortFormatter.format(day), fullDate: formatFullDate(day), seconds }
+  })
 
-  return { points: items, periodTotalSeconds: sum }
+  return { points, periodTotalSeconds: sum }
 }
 
 export function DailyActivityChart({
   dailyRecords,
-  timeframe,
+  period,
+  onSelectDay,
 }: DailyActivityChartProps) {
-  const shouldAnimate = useEntranceAnimation(timeframe)
-  const dayCount = timeframe === '30d' ? 30 : 7
+  const shouldAnimate = useEntranceAnimation(period.key)
+  // One bar says little, so "Today" is shown within its week.
+  const keys = period.timeframe === 'today' ? recentDateKeys(7) : period.keys
+  const dayCount = keys.length
 
   const { points, periodTotalSeconds } = useMemo(
-    () => buildChartPoints(dailyRecords, dayCount),
-    [dailyRecords, dayCount],
+    () => buildChartPoints(dailyRecords, keys),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dailyRecords, period.key],
   )
+  const average = averageTracked(points.map((point) => point.seconds))
 
   const ticks = axisTicks(Math.max(...points.map((point) => point.seconds)))
 
@@ -90,23 +83,34 @@ export function DailyActivityChart({
         <div>
           <CardTitle className="text-[var(--on-surface)]">Daily Activity</CardTitle>
           <CardDescription>
-            Last {dayCount} days of local browsing time
+            {dayCount} days. Click a bar to see that day.
           </CardDescription>
         </div>
         <div className="tabular-nums shrink-0 rounded-[var(--radius-full)] bg-[var(--surface-container-high)] px-2.5 py-1 text-xs font-medium text-[var(--on-surface)]">
           {formatDuration(periodTotalSeconds)}
+          {average > 0 && (
+            <span className="text-[var(--on-surface-variant)]">
+              {' '}
+              · dashed: {formatDuration(average)} a day
+            </span>
+          )}
         </div>
       </CardHeader>
       <CardContent className="flex-1">
         <ChartContainer
           config={CHART_CONFIG}
           initialDimension={{ width: 640, height: 260 }}
-          className="aspect-auto h-full min-h-[260px] w-full"
+          // Bars are redrawn on each live tick, so clicks land on the chart behind them.
+          className="aspect-auto h-full min-h-[260px] w-full cursor-pointer [&_.recharts-bar-rectangle]:pointer-events-none"
           aria-label={`Bar chart showing daily active browsing time over the last ${dayCount} days`}
         >
           <BarChart
             data={points}
+            onClick={(state) => {
+              if (typeof state.activeLabel === 'string') onSelectDay(state.activeLabel)
+            }}
             margin={{ top: 8, right: 8, left: -4, bottom: 0 }}
+            barCategoryGap={dayCount > 60 ? 0 : '10%'}
           >
             <CartesianGrid
               vertical={false}
@@ -115,12 +119,15 @@ export function DailyActivityChart({
               strokeOpacity={0.45}
             />
             <XAxis
-              dataKey="shortLabel"
+              dataKey="dateKey"
+              tickFormatter={(key: string) =>
+                points.find((point) => point.dateKey === key)?.shortLabel ?? ''
+              }
               tickLine={false}
               axisLine={false}
               tickMargin={8}
-              minTickGap={dayCount === 30 ? 20 : 8}
-              interval={dayCount === 30 ? 'preserveStartEnd' : 0}
+              minTickGap={dayCount > 7 ? 20 : 8}
+              interval={dayCount > 7 ? 'preserveStartEnd' : 0}
               tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }}
             />
             <YAxis
@@ -165,16 +172,23 @@ export function DailyActivityChart({
               }
             />
             <Bar
-              key={timeframe}
+              key={period.key}
               dataKey="seconds"
               fill="var(--color-seconds)"
-              radius={[6, 6, 0, 0]}
-              maxBarSize={dayCount === 7 ? 42 : 16}
+              radius={dayCount > 60 ? 0 : [6, 6, 0, 0]}
+              maxBarSize={dayCount <= 7 ? 42 : 16}
               isAnimationActive={shouldAnimate}
               animationBegin={0}
               animationDuration={420}
               animationEasing="ease-out"
             />
+            {average > 0 && dayCount > 1 && (
+              <ReferenceLine
+                y={average}
+                stroke="var(--on-surface-variant)"
+                strokeDasharray="6 4"
+              />
+            )}
           </BarChart>
         </ChartContainer>
       </CardContent>
