@@ -35,8 +35,8 @@ function OverviewSkeleton() {
         <Skeleton className="h-[116px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)]" />
         <Skeleton className="h-[116px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)]" />
       </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Skeleton className="h-[280px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)] lg:col-span-2" />
+      <div className="flex flex-col gap-6">
+        <Skeleton className="h-[280px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)]" />
         <Skeleton className="h-[280px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)]" />
       </div>
       <Skeleton className="h-[188px] rounded-[var(--radius-lg)] bg-[var(--surface-container-low)]" />
@@ -197,8 +197,8 @@ export function OverviewPage({ data }: OverviewPageProps) {
             </Card>
           )}
 
-          <Rise order={3} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="lift grid lg:col-span-2">
+          <Rise order={3} className="flex flex-col gap-6">
+            <div className="lift grid">
               <DailyActivityChart
                 dailyRecords={data.dailyRecords}
                 period={period}
@@ -210,6 +210,7 @@ export function OverviewPage({ data }: OverviewPageProps) {
                 sites={summary.sites}
                 totalSeconds={summary.totalSeconds}
                 periodKey={period.key}
+                onSelectSite={selectSite}
               />
             </div>
           </Rise>

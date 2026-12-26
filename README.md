@@ -25,7 +25,7 @@ Everything stays on your computer inside Chrome's local storage (`chrome.storage
 - **Listening time:** Shown as one line in the total time card when there is any.
 - **Summary cards (KPIs):** Shows **Total Active Time** (with a comparison tag vs. the previous period), **Top Domain** (with share `%`), and a **Focus Snapshot** (total visits and average time per visit).
 - **Daily Activity Bar Chart:** Daily active time for the chosen period (on **Today**, today next to the 6 days before, with today's total), with a dashed line for the daily average. Days with nothing tracked are left out of the average.
-- **Top Sites Donut Chart:** Breaks down your top 5 domains plus **Other** for the selected timeframe with a centered total and side legend.
+- **Top Sites:** A large donut of your top 5 sites plus **Other**, with a list beside it. Point at a slice or a row to see the site's icon, time and share in the middle; click it for the site's trend.
 - **Activity Heatmap:** Shows the last 12 months, last 6 months, or a calendar year, shaded in 4 tones of Google Blue, with date and time readouts on hover or focus. It is one Tab stop; arrow keys move between days.
 - **Sortable Domain Table:** Search, sort by **Domain**, **Time**, **Visits** or **Avg / Visit**, see rise and fall against the previous period, and exclude any site in one click, with **Undo**. **Group subdomains** (on by default) puts `docs.google.com` under `google.com` with rows you can expand; the donut and top site follow it.
 - **Consistent and calm:** Each site keeps the same color everywhere. Cards rise in, numbers count up and charts grow when you open a page or change the period, never on the live timer. **Reduce Motion** turns this off.
@@ -62,12 +62,13 @@ Only time tracked since the session log was added appears here.
 
 ## Privacy & Chrome Permissions
 
-Tab Cadence asks for only the four minimal permissions declared in `manifest.json`:
+Tab Cadence asks for only the five minimal permissions declared in `manifest.json`:
 
 | Permission | Why It Is Needed |
 | --- | --- |
 | `tabs` | Reads the active tab's website address (domain only) so time can be grouped by site, and focuses/opens the `dashboard.html` tab. |
 | `idle` | Detects when you have been away past your chosen idle timeout so idle time is not counted. |
+| `favicon` | Shows each site's icon from Chrome's local cache. Nothing is downloaded. Chrome lists it as reading the icons of the websites you visit. |
 | `storage` | Saves your daily totals, active session, settings, and theme choice locally in `chrome.storage.local`. |
 | `alarms` | Wakes the background worker every 30 seconds to save progress reliably without draining resources. |
 
@@ -183,6 +184,7 @@ src/hooks/useDashboardData.ts      ← Dashboard hook (1s live timer + message h
 | `src/dashboard/components/GoalsCard.tsx` | Budget, site limits and rewards switch in Settings |
 | `src/components/motion/` | `Rise` (card entrance) and `CountUp` (numbers) |
 | `src/lib/format.ts` | Shared durations, dates, and chart axis steps |
+| `src/components/SiteIcon.tsx` | Site icon, or its first letter in `npm run dev` |
 | `src/lib/siteColor.ts` | One fixed color per site name |
 | `src/lib/summary.ts` | Totals per site over a set of days, grouped by main domain (`tldts`) |
 | `src/lib/period.ts` | Dates for each timeframe and the period before it |

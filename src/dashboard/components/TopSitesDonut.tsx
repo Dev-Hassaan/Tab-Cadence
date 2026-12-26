@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Cell, Pie, PieChart } from 'recharts'
 import {
   Card,
@@ -9,10 +9,9 @@ import {
 } from '../../components/ui/card'
 import {
   ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
   type ChartConfig,
 } from '../../components/ui/chart'
+import { SiteIcon } from '../../components/SiteIcon'
 import type { DomainStats } from '../../types/tracking'
 import { useEntranceAnimation } from '../../hooks/useEntranceAnimation'
 import { formatDuration } from '../../lib/format'
@@ -23,6 +22,7 @@ export interface TopSitesDonutProps {
   sites: DomainStats[]
   totalSeconds: number
   periodKey: string
+  onSelectSite: (domain: string) => void
 }
 
 interface SliceItem {
@@ -37,7 +37,10 @@ export function TopSitesDonut({
   sites,
   totalSeconds,
   periodKey,
+  onSelectSite,
 }: TopSitesDonutProps) {
+  // By name, so the highlight survives the live updates that rebuild the slices.
+  const [hovered, setHovered] = useState<string | null>(null)
   const animKey = periodKey
   const shouldAnimate = useEntranceAnimation(animKey)
 
@@ -94,8 +97,13 @@ export function TopSitesDonut({
     }
   }, [sites, totalSeconds])
 
+  const active = slices.find((slice) => slice.name === hovered)
+  // "Other" is a bundle of sites, so it has no icon or page of its own.
+  const activeSite = active && active.key !== 'other' ? active.name : null
+  const clearHover = () => setHovered(null)
+
   return (
-    <Card>
+    <Card className="@container">
       <CardHeader>
         <CardTitle className="text-[var(--on-surface)]">Top Sites</CardTitle>
         <CardDescription>Share of active time across domains</CardDescription>
@@ -116,45 +124,19 @@ export function TopSitesDonut({
             </p>
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-4">
-            <div className="relative h-[184px] w-[184px] shrink-0">
+          <div className="flex flex-col items-center gap-6 @[560px]:flex-row @[560px]:gap-10">
+            <div
+              className={`relative size-[264px] shrink-0 ${activeSite ? 'cursor-pointer' : ''}`}
+              onMouseLeave={clearHover}
+              onClick={() => activeSite && onSelectSite(activeSite)}
+            >
               <ChartContainer
                 config={chartConfig}
-                initialDimension={{ width: 184, height: 184 }}
-                className="aspect-square h-[184px] w-[184px]"
+                initialDimension={{ width: 264, height: 264 }}
+                className="aspect-square size-[264px]"
                 aria-label="Donut chart showing share of active time for top domains"
               >
                 <PieChart>
-                  <ChartTooltip
-                    content={
-                      <ChartTooltipContent
-                        hideLabel
-                        formatter={(value, _name, item) => {
-                          const entry = item.payload as SliceItem | undefined
-                          const seconds = Number(value ?? 0)
-                          return (
-                            <div className="flex w-full items-center justify-between gap-4">
-                              <div className="flex min-w-0 items-center gap-2">
-                                <span
-                                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                                  style={{
-                                    backgroundColor: entry?.fill ?? 'var(--chart-1)',
-                                  }}
-                                  aria-hidden="true"
-                                />
-                                <span className="truncate text-[var(--on-surface)]">
-                                  {entry?.name ?? ''}
-                                </span>
-                              </div>
-                              <span className="tabular-nums shrink-0 font-medium text-[var(--on-surface)]">
-                                {formatDuration(seconds)} ({entry?.percent ?? 0}%)
-                              </span>
-                            </div>
-                          )
-                        }}
-                      />
-                    }
-                  />
                   <Pie
                     key={animKey}
                     data={slices}
@@ -164,9 +146,9 @@ export function TopSitesDonut({
                     cy="50%"
                     startAngle={90}
                     endAngle={-270}
-                    innerRadius={56}
-                    outerRadius={84}
-                    cornerRadius={4}
+                    innerRadius={88}
+                    outerRadius={128}
+                    cornerRadius={6}
                     paddingAngle={slices.length > 1 ? 2 : 0}
                     stroke="none"
                     strokeWidth={0}
@@ -174,11 +156,13 @@ export function TopSitesDonut({
                     animationBegin={0}
                     animationDuration={450}
                     animationEasing="ease-out"
+                    onMouseEnter={(_, index) => setHovered(slices[index]?.name ?? null)}
                   >
                     {slices.map((slice) => (
                       <Cell
                         key={slice.key}
                         fill={slice.fill}
+                        fillOpacity={active && active.key !== slice.key ? 0.35 : 1}
                         stroke="none"
                       />
                     ))}
@@ -187,50 +171,77 @@ export function TopSitesDonut({
               </ChartContainer>
 
               <div
-                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
+                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-12 text-center"
                 aria-hidden="true"
               >
-                <span className="text-[11px] font-medium text-[var(--on-surface-variant)]">
-                  Total
+                {activeSite && <SiteIcon domain={activeSite} size={40} />}
+                <span className="mt-1 max-w-full truncate text-xs font-medium text-[var(--on-surface-variant)]">
+                  {active ? active.name : 'Total'}
                 </span>
-                <span className="tabular-nums text-lg font-semibold leading-tight text-[var(--on-surface)]">
-                  {formatDuration(effectiveTotal)}
+                <span className="text-2xl leading-tight font-semibold text-[var(--on-surface)] tabular-nums">
+                  {formatDuration(active ? active.seconds : effectiveTotal)}
                 </span>
+                {active && (
+                  <span className="text-xs text-[var(--on-surface-variant)] tabular-nums">
+                    {active.percent}% of total
+                  </span>
+                )}
               </div>
             </div>
 
             <ul
-              className="flex w-full min-w-0 flex-col gap-2"
+              className="flex w-full min-w-0 flex-1 flex-col gap-1"
               aria-label="Top sites legend"
+              onMouseLeave={clearHover}
             >
-              {slices.map((slice) => (
-                <li
-                  key={slice.key}
-                  className="flex items-center justify-between gap-3 text-xs"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: slice.fill }}
-                      aria-hidden="true"
-                    />
-                    <span
-                      className="truncate font-medium text-[var(--on-surface)]"
-                      title={slice.name}
+              {slices.map((slice) => {
+                const isOther = slice.key === 'other'
+                return (
+                  <li key={slice.key}>
+                    <button
+                      type="button"
+                      disabled={isOther}
+                      onClick={() => onSelectSite(slice.name)}
+                      onMouseEnter={() => setHovered(slice.name)}
+                      onFocus={() => setHovered(slice.name)}
+                      onBlur={clearHover}
+                      title={isOther ? undefined : `See the trend for ${slice.name}`}
+                      className={`flex w-full items-center gap-3 rounded-[var(--radius-md)] px-3 py-2 text-left transition-colors ${isOther ? '' : 'cursor-pointer'} ${active?.key === slice.key ? 'bg-[var(--surface-container-high)]' : ''}`}
                     >
-                      {slice.name}
-                    </span>
-                  </div>
-                  <div className="tabular-nums flex shrink-0 items-center gap-2">
-                    <span className="text-[var(--on-surface-variant)]">
-                      {formatDuration(slice.seconds)}
-                    </span>
-                    <span className="min-w-[30px] text-right font-medium text-[var(--on-surface)]">
-                      {slice.percent}%
-                    </span>
-                  </div>
-                </li>
-              ))}
+                      {isOther ? (
+                        <span
+                          className="size-7 shrink-0 rounded-full"
+                          style={{ backgroundColor: slice.fill }}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <SiteIcon domain={slice.name} size={28} />
+                      )}
+                      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <span className="flex items-center justify-between gap-3 text-sm">
+                          <span className="truncate font-medium text-[var(--on-surface)]">
+                            {slice.name}
+                          </span>
+                          <span className="flex shrink-0 items-center gap-3 tabular-nums">
+                            <span className="text-xs text-[var(--on-surface-variant)]">
+                              {formatDuration(slice.seconds)}
+                            </span>
+                            <span className="min-w-[34px] text-right font-semibold text-[var(--on-surface)]">
+                              {slice.percent}%
+                            </span>
+                          </span>
+                        </span>
+                        <span className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-container-highest)]">
+                          <span
+                            className="block h-full rounded-full"
+                            style={{ width: `${slice.percent}%`, backgroundColor: slice.fill }}
+                          />
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           </div>
         )}
