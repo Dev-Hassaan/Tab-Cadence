@@ -24,7 +24,7 @@ Everything stays on your computer inside Chrome's local storage (`chrome.storage
 - **Day and site panels:** Click a bar or heatmap square to see that day. Click a site to see its trend and subdomains.
 - **Listening time:** Shown as one line in the total time card when there is any.
 - **Summary cards (KPIs):** Shows **Total Active Time** (with a comparison tag vs. the previous period), **Top Domain** (with share `%`), and a **Focus Snapshot** (total visits and average time per visit).
-- **Daily Activity Bar Chart:** Daily active time for the chosen period (the last 7 days on **Today**), with a dashed line for the daily average. Days with nothing tracked are left out of the average.
+- **Daily Activity Bar Chart:** Daily active time for the chosen period (on **Today**, today next to the 6 days before, with today's total), with a dashed line for the daily average. Days with nothing tracked are left out of the average.
 - **Top Sites Donut Chart:** Breaks down your top 5 domains plus **Other** for the selected timeframe with a centered total and side legend.
 - **Activity Heatmap:** Shows the last 12 months, last 6 months, or a calendar year, shaded in 4 tones of Google Blue, with date and time readouts on hover or focus. It is one Tab stop; arrow keys move between days.
 - **Sortable Domain Table:** Search, sort by **Domain**, **Time**, **Visits** or **Avg / Visit**, see rise and fall against the previous period, and exclude any site in one click, with **Undo**. **Group subdomains** (on by default) puts `docs.google.com` under `google.com` with rows you can expand; the donut and top site follow it.

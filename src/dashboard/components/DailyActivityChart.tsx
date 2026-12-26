@@ -74,6 +74,9 @@ export function DailyActivityChart({
     [dailyRecords, period.key],
   )
   const average = averageTracked(points.map((point) => point.seconds))
+  // The badge speaks for the chosen period, so on Today it is today alone.
+  const isToday = period.timeframe === 'today'
+  const badgeSeconds = isToday ? (points.at(-1)?.seconds ?? 0) : periodTotalSeconds
 
   const ticks = axisTicks(Math.max(...points.map((point) => point.seconds)))
 
@@ -83,11 +86,11 @@ export function DailyActivityChart({
         <div>
           <CardTitle className="text-[var(--on-surface)]">Daily Activity</CardTitle>
           <CardDescription>
-            {dayCount} days. Click a bar to see that day.
+            {isToday ? 'Today next to the 6 days before' : `${dayCount} days`}. Click a bar to see that day.
           </CardDescription>
         </div>
         <div className="tabular-nums shrink-0 rounded-[var(--radius-full)] bg-[var(--surface-container-high)] px-2.5 py-1 text-xs font-medium text-[var(--on-surface)]">
-          {formatDuration(periodTotalSeconds)}
+          {formatDuration(badgeSeconds)}
           {average > 0 && (
             <span className="text-[var(--on-surface-variant)]">
               {' '}
