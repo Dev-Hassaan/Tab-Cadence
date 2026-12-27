@@ -51,6 +51,8 @@ export function DomainList({ domains, totalSeconds, activeDomain }: DomainListPr
 
   const slices = toSlices([...list].sort(SORTERS.time), totalSeconds)
   const sorted = [...list].sort(SORTERS[sortMode])
+  // A site outside the top five is part of the "Other" slice.
+  const highlighted = hovered && !slices.some((slice) => slice.name === hovered) ? 'Other' : hovered
 
   const row = (item: DomainStats) => {
     const share = Math.min(100, Math.round((item.seconds / Math.max(1, totalSeconds)) * 100))
@@ -122,7 +124,7 @@ export function DomainList({ domains, totalSeconds, activeDomain }: DomainListPr
             slices={slices}
             total={totalSeconds}
             size={184}
-            hovered={hovered}
+            hovered={highlighted}
             onHover={setHovered}
             animationKey="popup"
           />

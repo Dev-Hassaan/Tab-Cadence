@@ -78,8 +78,9 @@ export function TopSitesDonut({
                   <li key={slice.key}>
                     <button
                       type="button"
-                      disabled={isOther}
-                      onClick={() => onSelectSite(slice.name)}
+                      // Not `disabled`, which would also stop the row from highlighting.
+                      aria-disabled={isOther}
+                      onClick={() => !isOther && onSelectSite(slice.name)}
                       onMouseEnter={() => setHovered(slice.name)}
                       onFocus={() => setHovered(slice.name)}
                       onBlur={clearHover}
