@@ -1,12 +1,12 @@
 import { Tooltip } from '@base-ui/react/tooltip'
-import { AnimatePresence, motion } from 'framer-motion'
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { Cell, Pie, PieChart } from 'recharts'
+import { SiteIcon } from './SiteIcon'
+import { ChartContainer, type ChartConfig } from './ui/chart'
 import { useEntranceAnimation } from '../hooks/useEntranceAnimation'
 import { formatDuration } from '../lib/format'
 import type { SliceItem } from '../lib/slices'
 import { TIP_CLASS } from '../lib/tipClass'
-import { ChartContainer, type ChartConfig } from './ui/chart'
 
 interface SiteDonutProps {
   slices: SliceItem[]
@@ -19,27 +19,75 @@ interface SiteDonutProps {
   animationKey: string
 }
 
+// The card colour behind the chart in both places.
+const SURFACE = 'var(--surface-container-low)'
+const MARGIN = 5
+const INNER = 0.68
+const OUTER = 0.97
+// Keeps a site with a few seconds visible and reachable.
+const MIN_ANGLE = 4
+// Smaller slices get no icon, because the circles would overlap.
+const ICON_FROM_PERCENT = 7
+
 /** Lets a domain wrap after a dot instead of in the middle of a word. */
 const breakAtDots = (name: string) => name.replaceAll('.', '.\u200b')
 
-/** The donut on the dashboard and in the popup. A card by the pointer names the site. */
+/** The donut on the dashboard and in the popup. A card by the pointer describes the slice. */
 export function SiteDonut(props: SiteDonutProps) {
   const { slices, total, size, hovered, onHover, onSelect, animationKey } = props
   const animate = useEntranceAnimation(animationKey)
   const active = slices.find((slice) => slice.name === hovered)
   // The card follows the pointer, so it only shows while the pointer is on the chart.
   const [isOver, setIsOver] = useState(false)
+  // Remembered so the card keeps its text while it fades out.
+  const [lastName, setLastName] = useState(hovered)
+  if (hovered && hovered !== lastName) setLastName(hovered)
+  const card = active ?? slices.find((slice) => slice.name === lastName)
   // "Other" is a bundle of sites, so it has no page of its own.
   const activeSite = active && active.key !== 'other' ? active.name : null
+  const single = slices.length === 1
   const config: ChartConfig = Object.fromEntries(
     slices.map((slice) => [slice.key, { label: slice.name, color: slice.fill }]),
   )
 
+  // The icon circles sit on the outer edge of the ring, so the chart needs a little more room.
+  const circle = size < 220 ? 34 : 48
+  const pad = circle / 2 - MARGIN + 2
+  const box = size + pad * 2
+  const inset = MARGIN + pad
+
+  // Drawn over the chart and not as Recharts labels, which are rebuilt on every live tick
+  // and would make the site icons flicker. The angles follow the same rule as the slices.
+  const sum = slices.reduce((all, slice) => all + slice.seconds, 0)
+  const shared = 360 - slices.length * MIN_ANGLE
+  const sweeps = slices.map((slice) => MIN_ANGLE + (slice.seconds / Math.max(1, sum)) * shared)
+  const icons = slices.map((slice, index) => {
+    const before = sweeps.slice(0, index).reduce((all, sweep) => all + sweep, 0)
+    // Clockwise from twelve o'clock.
+    const angle = ((before + sweeps[index] / 2) * Math.PI) / 180
+    const radius = (size / 2 - MARGIN) * OUTER
+    return { slice, x: box / 2 + radius * Math.sin(angle), y: box / 2 - radius * Math.cos(angle) }
+  })
+
+  // A slice keeps the highlight until another takes it, so the lines between slices never
+  // blink. Only the hole and the area outside the ring clear it.
+  const clearOffRing = (event: MouseEvent<HTMLDivElement>) => {
+    if ((event.target as Element).closest('[data-icon]')) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const distance = Math.hypot(
+      event.clientX - rect.left - rect.width / 2,
+      event.clientY - rect.top - rect.height / 2,
+    )
+    const radius = size / 2 - MARGIN
+    if (distance < radius * INNER - 1 || distance > radius * OUTER + 1) onHover(null)
+  }
+
   const chart = (
     <div
       className={`relative shrink-0 ${activeSite && onSelect ? 'cursor-pointer' : ''}`}
-      style={{ width: size, height: size }}
+      style={{ width: box, height: box }}
       onMouseEnter={() => setIsOver(true)}
+      onMouseMove={clearOffRing}
       onMouseLeave={() => {
         setIsOver(false)
         onHover(null)
@@ -48,11 +96,11 @@ export function SiteDonut(props: SiteDonutProps) {
     >
       <ChartContainer
         config={config}
-        initialDimension={{ width: size, height: size }}
+        initialDimension={{ width: box, height: box }}
         className="aspect-square h-full w-full"
         aria-label="Donut chart showing share of active time for top domains"
       >
-        <PieChart>
+        <PieChart margin={{ top: inset, right: inset, bottom: inset, left: inset }}>
           <Pie
             key={animationKey}
             data={slices}
@@ -60,18 +108,18 @@ export function SiteDonut(props: SiteDonutProps) {
             nameKey="name"
             startAngle={90}
             endAngle={-270}
-            innerRadius="68%"
-            outerRadius="97%"
-            cornerRadius={6}
-            paddingAngle={slices.length > 1 ? 2 : 0}
-            strokeWidth={0}
+            innerRadius={`${INNER * 100}%`}
+            outerRadius={`${OUTER * 100}%`}
+            cornerRadius={single ? 0 : 3}
+            minAngle={MIN_ANGLE}
+            stroke={SURFACE}
+            strokeWidth={single ? 0 : 2}
             isAnimationActive={animate}
             animationBegin={0}
             animationDuration={450}
             animationEasing="ease-out"
-            onMouseEnter={(_, index) => onHover(slices[index]?.name ?? null)}
-            // Leaving a slice for the hole, a gap or a corner clears the highlight.
-            onMouseLeave={() => onHover(null)}
+            // On every move, so a missed or cleared highlight comes back at once.
+            onMouseMove={(_: unknown, index: number) => onHover(slices[index]?.name ?? null)}
           >
             {slices.map((slice) => (
               <Cell
@@ -79,38 +127,57 @@ export function SiteDonut(props: SiteDonutProps) {
                 fill={slice.fill}
                 fillOpacity={active && active.key !== slice.key ? 0.35 : 1}
                 style={{ transition: 'fill-opacity 0.2s' }}
-                stroke="none"
               />
             ))}
           </Pie>
         </PieChart>
       </ChartContainer>
 
-      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={active?.name ?? 'total'}
-            className="absolute inset-0 flex flex-col items-center justify-center text-center"
-            initial={{ opacity: 0, scale: 0.92 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.92 }}
-            transition={{ duration: 0.1 }}
-          >
-            {!active && (
-              <span className="text-xs font-medium text-[var(--on-surface-variant)]">Total</span>
-            )}
-            <span
-              className={`${size < 220 ? 'text-lg' : 'text-2xl'} leading-tight font-semibold text-[var(--on-surface)] tabular-nums`}
+      {icons
+        .filter(({ slice }) => slice.percent >= ICON_FROM_PERCENT)
+        .map(({ slice, x, y }) => {
+          const faded = active && active.key !== slice.key
+          return (
+            <div
+              key={slice.key}
+              data-icon
+              aria-hidden="true"
+              onMouseMove={() => onHover(slice.name)}
+              className={`absolute flex -translate-1/2 items-center justify-center rounded-full border-4 transition-colors ${animate ? 'animate-in fade-in fill-mode-both delay-450' : ''}`}
+              style={{
+                left: x,
+                top: y,
+                width: circle,
+                height: circle,
+                borderColor: faded ? `color-mix(in srgb, ${slice.fill} 35%, ${SURFACE})` : slice.fill,
+                // Solid, so the ring never shows through a faded circle.
+                backgroundColor: `color-mix(in srgb, ${slice.fill} 30%, ${SURFACE})`,
+              }}
             >
-              {formatDuration(active ? active.seconds : total)}
-            </span>
-            {active && (
-              <span className="text-xs text-[var(--on-surface-variant)] tabular-nums">
-                {active.percent}% of total
+              <span className={`flex transition-opacity ${faded ? 'opacity-40' : ''}`}>
+                {slice.key === 'other' ? (
+                  <span
+                    className="size-3 rounded-full"
+                    style={{ backgroundColor: slice.fill }}
+                  />
+                ) : (
+                  <SiteIcon domain={slice.name} size={size < 220 ? 18 : 24} />
+                )}
               </span>
-            )}
-          </motion.div>
-        </AnimatePresence>
+            </div>
+          )
+        })}
+
+      <div
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
+        aria-hidden="true"
+      >
+        <span className="text-xs font-medium text-[var(--on-surface-variant)]">Total</span>
+        <span
+          className={`${size < 220 ? 'text-lg' : 'text-2xl'} leading-tight font-semibold text-[var(--on-surface)] tabular-nums`}
+        >
+          {formatDuration(total)}
+        </span>
       </div>
     </div>
   )
@@ -121,9 +188,17 @@ export function SiteDonut(props: SiteDonutProps) {
       <Tooltip.Portal>
         <Tooltip.Positioner sideOffset={14} collisionPadding={8} className="z-[60]">
           <Tooltip.Popup
-            className={`${TIP_CLASS} max-w-[240px] break-words font-medium transition duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none`}
+            className={`${TIP_CLASS} max-w-[240px] transition duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none`}
           >
-            {active && breakAtDots(active.name)}
+            {card && (
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2">
+                <span className="size-2 rounded-full" style={{ backgroundColor: card.fill }} />
+                <span className="font-medium break-words">{breakAtDots(card.name)}</span>
+                <span className="col-start-2 text-[var(--on-surface-variant)] tabular-nums">
+                  {formatDuration(card.seconds)} · {card.percent || '<1'}%
+                </span>
+              </div>
+            )}
           </Tooltip.Popup>
         </Tooltip.Positioner>
       </Tooltip.Portal>

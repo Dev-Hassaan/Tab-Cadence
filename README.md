@@ -16,7 +16,7 @@ Everything stays on your computer inside Chrome's local storage (`chrome.storage
 - **Keeps a session log:** Each finished session saves the site name, start, end, and why it ended. Never full addresses or page titles. Auto-delete, Clear All History, and backups all include it.
 - **Counts visits fairly:** A new visit means you changed site, or came back after 5 minutes or more. Switching to another app and back does not add one.
 - **Splits late-night browsing by local day:** Uses your computer's local date (`YYYY-MM-DD`, not UTC) and splits sessions cleanly across midnight so yesterday and today both stay accurate.
-- **Shows today at a glance:** Displays a live-ticking daily timer, an active-site pill with the current session timer, an interactive donut chart (top 5 sites + "Other"), and a site list you can sort by **Time**, **Visits**, or **Name**.
+- **Shows today at a glance:** Displays a live-ticking daily timer, an active-site pill with the current session timer, an interactive donut chart (top 5 sites + "Other", with site icons; pointing at a site outside the top 5 highlights "Other"), and a site list you can sort by **Time**, **Visits**, or **Name**.
 - **Opens the full dashboard cleanly:** Clicking **Dashboard** in the popup focuses your already-open Dashboard tab instead of opening duplicates.
 
 ### Full-Page Dashboard (`#/dashboard`)
@@ -25,7 +25,7 @@ Everything stays on your computer inside Chrome's local storage (`chrome.storage
 - **Listening time:** Shown as one line in the total time card when there is any.
 - **Summary cards (KPIs):** Shows **Total Active Time** (with a comparison tag vs. the previous period), **Top Domain** (with share `%`), and a **Focus Snapshot** (total visits and average time per visit).
 - **Daily Activity Bar Chart:** Daily active time for the chosen period (on **Today**, today next to the 6 days before, with today's total), with a dashed line for the daily average. Days with nothing tracked are left out of the average.
-- **Top Sites:** A large donut of your top 5 sites plus **Other**, with a list beside it. Point at a slice or a row to see its time and share in the middle, with the site's name on a card by the pointer; click it for the site's trend.
+- **Top Sites:** A large donut of your top 5 sites plus **Other**, with a list beside it. Larger slices carry the site's icon, and the total stays in the middle. Point at a slice, icon or row to highlight it; on the chart a card by the pointer shows the site's name, time and share. Click a site for its trend.
 - **Activity Heatmap:** Shows the last 12 months, last 6 months, or a calendar year, shaded in 4 tones of Google Blue, with date and time readouts on hover or focus. It is one Tab stop; arrow keys move between days.
 - **Sortable Domain Table:** Ten sites a page. Search, sort by **Domain**, **Time**, **Visits** or **Avg / Visit**, see rise and fall against the previous period, and exclude any site in one click, with **Undo**. **Group subdomains** (on by default) puts `docs.google.com` under `google.com` with rows you can expand; the donut and top site follow it.
 - **Consistent and calm:** Each site keeps the same color everywhere. Cards rise in, numbers count up and charts grow when you open a page or change the period, never on the live timer. **Reduce Motion** turns this off.
