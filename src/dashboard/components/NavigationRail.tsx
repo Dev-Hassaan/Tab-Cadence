@@ -5,7 +5,7 @@ import { LightMode } from '@material-symbols-svg/react/rounded/icons/light-mode'
 import { Settings } from '@material-symbols-svg/react/rounded/icons/settings'
 import { Trophy } from '@material-symbols-svg/react/rounded/icons/trophy'
 import { Tip } from '../../components/ui/tooltip'
-import { Timelapse } from '@material-symbols-svg/react/rounded/icons/timelapse'
+import { BrandIcon } from '../../components/BrandIcon'
 import { NavLink } from 'react-router-dom'
 import type { ThemeMode } from '../../types/tracking'
 
@@ -32,11 +32,7 @@ export function NavigationRail({
   return (
     <aside className="sticky top-0 flex h-screen w-20 shrink-0 flex-col items-center justify-between border-r border-[var(--outline-variant)] bg-[var(--surface-container-low)] py-4">
       <div className="flex w-full flex-col items-center gap-6">
-        <div
-          className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] bg-[var(--primary-container)] text-[var(--on-primary-container)]"
-        >
-          <Timelapse className="h-6 w-6 fill-current" aria-hidden="true" />
-        </div>
+        <BrandIcon className="h-11 w-11" />
 
         <nav aria-label="Dashboard navigation" className="flex w-full flex-col items-center gap-3">
           {NAV_ITEMS.filter((item) => rewardsEnabled || item.to !== '/rewards').map(({ to, label, Icon }) => (
