@@ -92,7 +92,7 @@ export function DailyActivityChart({
         <div className="tabular-nums max-w-full rounded-[var(--radius-full)] bg-[var(--surface-container-high)] px-2.5 py-1 text-xs font-medium text-[var(--on-surface)]">
           {formatDuration(badgeSeconds)}
           {average > 0 && (
-            <span className="text-[var(--on-surface-variant)]">
+            <span className="hidden text-[var(--on-surface-variant)] sm:inline">
               {' '}
               · dashed: {formatDuration(average)} a day
             </span>
@@ -104,7 +104,7 @@ export function DailyActivityChart({
           config={CHART_CONFIG}
           initialDimension={{ width: 640, height: 260 }}
           // Bars are redrawn on each live tick, so clicks land on the chart behind them.
-          className="aspect-auto h-full min-h-[210px] w-full cursor-pointer sm:min-h-[260px] [&_.recharts-bar-rectangle]:pointer-events-none"
+          className="aspect-auto h-full min-h-[175px] w-full cursor-pointer sm:min-h-[260px] [&_.recharts-bar-rectangle]:pointer-events-none"
           aria-label={`Bar chart showing daily active browsing time over the last ${dayCount} days`}
         >
           <BarChart

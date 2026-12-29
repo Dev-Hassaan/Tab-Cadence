@@ -56,7 +56,7 @@ export function TopSitesDonut({
             </p>
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-6 @[560px]:flex-row @[560px]:gap-10">
+          <div className="flex flex-col items-center gap-4 @[560px]:flex-row @[560px]:gap-10">
             <SiteDonut
               slices={slices}
               total={computedTotal}
@@ -68,7 +68,7 @@ export function TopSitesDonut({
             />
 
             <ul
-              className="flex w-full min-w-0 flex-1 flex-col gap-1"
+              className="flex w-full min-w-0 flex-1 flex-col gap-0.5 sm:gap-1"
               aria-label="Top sites legend"
               onMouseLeave={clearHover}
             >
@@ -84,7 +84,7 @@ export function TopSitesDonut({
                       onMouseEnter={() => setHovered(slice.name)}
                       onFocus={() => setHovered(slice.name)}
                       onBlur={clearHover}
-                      className={`flex w-full items-center gap-3 rounded-[var(--radius-md)] px-3 py-2 text-left transition-colors ${isOther ? '' : 'cursor-pointer'} ${active?.key === slice.key ? 'bg-[var(--surface-container-high)]' : ''}`}
+                      className={`flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-2 py-1.5 text-left transition-colors sm:gap-3 sm:px-3 sm:py-2 ${isOther ? '' : 'cursor-pointer'} ${active?.key === slice.key ? 'bg-[var(--surface-container-high)]' : ''}`}
                     >
                       {isOther ? (
                         <span

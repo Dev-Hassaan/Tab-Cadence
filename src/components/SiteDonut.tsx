@@ -70,7 +70,8 @@ export function SiteDonut(props: SiteDonutProps) {
   const baseCircle = size < 220 ? 34 : 48
   const basePad = baseCircle / 2 - MARGIN + 2
   const maxBox = size + basePad * 2
-  const targetBox = availableWidth !== null ? Math.min(maxBox, availableWidth) : maxBox
+  const mobileCap = availableWidth !== null && availableWidth < 380 ? 228 : maxBox
+  const targetBox = availableWidth !== null ? Math.min(maxBox, availableWidth, mobileCap) : maxBox
   const scale = targetBox / maxBox
   const effectiveSize = Math.max(120, Math.round(size * scale))
   const circle = Math.max(26, Math.round(baseCircle * scale))

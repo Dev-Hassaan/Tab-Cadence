@@ -112,25 +112,25 @@ export function OverviewPage({ data, rewards }: OverviewPageProps) {
   }
 
   return (
-    <section className="mx-auto flex w-full max-w-[1120px] flex-col gap-6">
-      <header className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-[var(--on-surface)]">
+    <section className="mx-auto flex w-full max-w-[1120px] flex-col gap-4 sm:gap-6">
+      <header className="flex flex-row flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+        <div className="min-w-0 space-y-0.5 sm:space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl font-semibold tracking-tight text-[var(--on-surface)] sm:text-2xl">
               Overview
             </h1>
             {data.isPreviewMode && (
-              <span className="rounded-[var(--radius-full)] bg-[var(--secondary-container)] px-2.5 py-0.5 text-xs font-medium text-[var(--on-secondary-container)]">
+              <span className="rounded-[var(--radius-full)] bg-[var(--secondary-container)] px-2 py-0.5 text-[11px] font-medium text-[var(--on-secondary-container)] sm:px-2.5 sm:text-xs">
                 Preview Data
               </span>
             )}
             {data.settings.isTrackingPaused && (
-              <span className="rounded-[var(--radius-full)] bg-[var(--error-container)] px-2.5 py-0.5 text-xs font-medium text-[var(--on-error-container)]">
+              <span className="rounded-[var(--radius-full)] bg-[var(--error-container)] px-2 py-0.5 text-[11px] font-medium text-[var(--on-error-container)] sm:px-2.5 sm:text-xs">
                 Tracking Paused
               </span>
             )}
           </div>
-          <p className="text-sm text-[var(--on-surface-variant)]">
+          <p className="hidden text-sm text-[var(--on-surface-variant)] sm:block">
             Your browsing activity stays 100% local in Chrome.
           </p>
         </div>
@@ -197,7 +197,7 @@ export function OverviewPage({ data, rewards }: OverviewPageProps) {
             </Card>
           </Reveal>
 
-          <Rise order={3} className="flex flex-col gap-6">
+          <Rise order={3} className="flex flex-col gap-4 sm:gap-6">
             <div className="lift grid">
               <DailyActivityChart
                 dailyRecords={data.dailyRecords}
