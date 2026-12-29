@@ -1,9 +1,9 @@
 import { DarkMode } from '@material-symbols-svg/react/rounded/icons/dark-mode'
 import { Dashboard } from '@material-symbols-svg/react/rounded/icons/dashboard'
 import { LightMode } from '@material-symbols-svg/react/rounded/icons/light-mode'
-import { Timelapse } from '@material-symbols-svg/react/rounded/icons/timelapse'
 import type { ThemeMode } from '../../types/tracking'
 import { Tip } from '../../components/ui/tooltip'
+import { BrandIcon } from '../../components/BrandIcon'
 
 interface HeaderProps {
   theme: ThemeMode
@@ -41,9 +41,7 @@ export function Header({ theme, isPreviewMode, onToggleTheme }: HeaderProps) {
   return (
     <header className="flex shrink-0 items-center justify-between px-4 py-3">
       <div className="flex min-w-0 items-center gap-2.5">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--primary-container)] text-[var(--on-primary-container)]">
-          <Timelapse className="h-5 w-5 fill-current" aria-hidden="true" />
-        </div>
+        <BrandIcon className="h-8 w-8" />
         <div className="flex min-w-0 items-center gap-2">
           <h1 className="truncate text-[15px] font-semibold tracking-tight text-[var(--on-surface)]">
             Tab Cadence
