@@ -23,11 +23,11 @@ export function DayStatsCards({ stats, previousSeconds, isToday }: DayStatsCards
   ]
 
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
       <Card className="col-span-2 bg-[var(--primary-container)] text-[var(--on-primary-container)] lg:col-span-1">
-        <CardContent className="flex h-full flex-col justify-between gap-2 py-1">
+        <CardContent className="flex h-full flex-col justify-between gap-1.5 py-0.5 sm:gap-2 sm:py-1">
           <span className="text-xs font-medium opacity-85">Active time</span>
-          <span className="text-3xl leading-none font-semibold tracking-tight tabular-nums">
+          <span className="text-2xl leading-none font-semibold tracking-tight tabular-nums sm:text-3xl">
             {formatDuration(stats.activeSeconds)}
           </span>
           <span className="text-xs tabular-nums">{comparison}</span>
@@ -35,12 +35,12 @@ export function DayStatsCards({ stats, previousSeconds, isToday }: DayStatsCards
       </Card>
       {items.map(([label, value, detail]) => (
         <Card key={label}>
-          <CardContent className="flex h-full flex-col justify-between gap-2 py-1">
+          <CardContent className="flex h-full flex-col justify-between gap-1.5 py-0.5 sm:gap-2 sm:py-1">
             <span className="text-xs font-medium text-[var(--on-surface-variant)]">{label}</span>
-            <span className="text-2xl leading-none font-semibold text-[var(--on-surface)] tabular-nums">
+            <span className="text-xl leading-none font-semibold text-[var(--on-surface)] tabular-nums sm:text-2xl">
               {value}
             </span>
-            <span className="text-xs text-[var(--on-surface-variant)]">{detail}</span>
+            <span className="text-[11px] text-[var(--on-surface-variant)] sm:text-xs">{detail}</span>
           </CardContent>
         </Card>
       ))}

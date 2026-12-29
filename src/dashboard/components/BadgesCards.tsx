@@ -41,10 +41,10 @@ export function BadgesCards({ rewards }: { rewards: Rewards }) {
               return (
                 <li
                   key={badge.id}
-                  className="flex gap-3 rounded-[var(--radius-md)] bg-[var(--surface-container-high)] p-3"
+                  className="flex gap-2.5 rounded-[var(--radius-md)] bg-[var(--surface-container-high)] p-2.5 sm:gap-3 sm:p-3"
                 >
                   <span
-                    className={`flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-full)] ${date ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)]' : 'bg-[var(--surface-container-highest)] text-[var(--on-surface-variant)]'}`}
+                    className={`flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-full)] sm:size-10 ${date ? 'bg-[var(--primary-container)] text-[var(--on-primary-container)]' : 'bg-[var(--surface-container-highest)] text-[var(--on-surface-variant)]'}`}
                   >
                     <Icon className="size-5 fill-current" aria-hidden="true" />
                   </span>
@@ -88,12 +88,12 @@ export function BadgesCards({ rewards }: { rewards: Rewards }) {
           <CardTitle className="text-[var(--on-surface)]">Personal records</CardTitle>
         </CardHeader>
         <CardContent>
-          <dl className="grid gap-2 sm:grid-cols-3">
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {personalRecords.map((record) => (
-              <div key={record.label} className="rounded-[var(--radius-md)] bg-[var(--surface-container-high)] p-3">
+              <div key={record.label} className="rounded-[var(--radius-md)] bg-[var(--surface-container-high)] p-2.5 sm:p-3">
                 <dt className="text-xs text-[var(--on-surface-variant)]">{record.label}</dt>
                 <dd className="text-base font-semibold tabular-nums">{record.value}</dd>
-                <dd className="text-xs text-[var(--on-surface-variant)]">{record.detail}</dd>
+                <dd className="text-[11px] text-[var(--on-surface-variant)] sm:text-xs">{record.detail}</dd>
               </div>
             ))}
           </dl>

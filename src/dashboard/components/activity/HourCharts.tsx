@@ -50,14 +50,14 @@ function DailyRhythm({ log }: { log: SessionLog }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col justify-end gap-3">
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Weekday">
+        <div className="flex flex-nowrap gap-1 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0" role="group" aria-label="Weekday">
           {DAYS.map((name, index) => (
             <button
               key={name}
               type="button"
               aria-pressed={day === index}
               onClick={() => setDay(index)}
-              className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors ${day === index ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'bg-[var(--surface-container-high)] text-[var(--on-surface-variant)] hover:text-[var(--on-surface)]'}`}
+              className={`shrink-0 cursor-pointer rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors ${day === index ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'bg-[var(--surface-container-high)] text-[var(--on-surface-variant)] hover:text-[var(--on-surface)]'}`}
             >
               {name}
             </button>

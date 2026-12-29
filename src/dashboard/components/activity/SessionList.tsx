@@ -98,7 +98,7 @@ export function SessionList({ entries, open, onDelete, onExport }: SessionListPr
                 transition={{ duration: 0.2 }}
                 className="overflow-hidden"
               >
-              <div className="flex items-center gap-2.5 py-2.5 sm:gap-3">
+              <div className="flex items-center gap-2.5 py-2 sm:gap-3 sm:py-2.5">
                 <span
                   className="size-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: siteColor(mainDomain(entry.domain)) }}

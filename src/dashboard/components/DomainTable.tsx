@@ -24,7 +24,10 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import type { SiteRow } from '../../lib/summary'
+import { formatDuration } from '../../lib/format'
+import { siteColor } from '../../lib/siteColor'
 import { Reveal } from '../../components/motion/Reveal'
+import { SiteIcon } from '../../components/SiteIcon'
 import { tableConfig, useDomainColumns, type DomainRow } from './domainColumns'
 import { SubdomainRow, withAverage } from './SubdomainRow'
 import { TablePager } from './TablePager'
@@ -129,7 +132,7 @@ export function DomainTable({
 
   return (
     <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4 border-b border-[var(--outline-variant)]/50 pb-4">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2.5 border-b border-[var(--outline-variant)]/50 pb-3 sm:gap-4 sm:pb-4">
         <div className="space-y-0.5">
           <CardTitle className="text-base font-semibold text-[var(--on-surface)]">
             Tracked Domains
@@ -139,7 +142,7 @@ export function DomainTable({
           </CardDescription>
         </div>
 
-        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto sm:gap-4">
+        <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto sm:gap-4">
         <div className="relative w-full sm:w-56">
           <Search
             className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 fill-current text-[var(--on-surface-variant)]"
@@ -180,125 +183,178 @@ export function DomainTable({
             </p>
           </div>
         ) : (
-          <Table>
-            <TableHeader>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow
-                  key={headerGroup.id}
-                  className="border-[var(--outline-variant)]/50 hover:bg-transparent"
-                >
-                  {headerGroup.headers.map((header) => {
-                    const canSort = header.column.getCanSort()
-                    const sortDir = header.column.getIsSorted()
-                    const isRightAligned =
-                      header.id === 'visits' ||
-                      header.id === 'avgSeconds' ||
-                      header.id === 'exclude'
-                    const ariaSort =
-                      sortDir === 'asc'
-                        ? 'ascending'
-                        : sortDir === 'desc'
-                          ? 'descending'
-                          : canSort
-                            ? 'none'
-                            : undefined
-
-                    return (
-                      <TableHead
-                        key={header.id}
-                        aria-sort={ariaSort}
-                        className={`h-11 px-2 md:px-4 ${header.id === 'avgSeconds' ? 'hidden md:table-cell' : ''} text-xs font-medium text-[var(--on-surface-variant)] ${
-                          isRightAligned ? 'text-right' : 'text-left'
-                        }`}
-                      >
-                        {header.isPlaceholder ? null : canSort ? (
-                          <button
-                            type="button"
-                            onClick={header.column.getToggleSortingHandler()}
-                            className={`inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-xs)] px-1 py-0.5 transition-colors hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${
-                              isRightAligned ? 'ml-auto' : '-ml-1'
-                            }`}
-                          >
-                            <table.FlexRender header={header} />
-                            {sortDir === 'asc' ? (
-                              <ArrowUpward
-                                className="size-3.5 fill-current text-[var(--primary)]"
-                                aria-hidden="true"
-                              />
-                            ) : sortDir === 'desc' ? (
-                              <ArrowDownward
-                                className="size-3.5 fill-current text-[var(--primary)]"
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <UnfoldMore
-                                className="size-3.5 fill-current opacity-50"
-                                aria-hidden="true"
+          <>
+          <div className="sm:hidden">
+            <ul className="divide-y divide-[var(--outline-variant)]/40" aria-label="Tracked domains list">
+              {visibleRows.map((row) => {
+                const site = row.original
+                const pct = Math.min(100, Math.round((site.seconds / denominator) * 100))
+                const isActive = activeDomain === site.domain
+                return (
+                  <li key={row.id}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectSite(site.domain)}
+                      className="flex w-full cursor-pointer items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-[var(--surface-container)] active:bg-[var(--surface-container-high)]"
+                    >
+                      <SiteIcon domain={site.domain} size={24} />
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="flex items-center justify-between gap-2 text-xs">
+                          <span className="truncate font-medium text-[var(--on-surface)]">
+                            {site.domain}
+                            {isActive && (
+                              <span
+                                className="ml-1.5 inline-block size-1.5 rounded-full bg-[var(--tertiary)] align-middle"
+                                aria-label="Currently active"
                               />
                             )}
-                          </button>
-                        ) : (
-                          <table.FlexRender header={header} />
-                        )}
-                      </TableHead>
-                    )
-                  })}
-                </TableRow>
-              ))}
-            </TableHeader>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-2 tabular-nums">
+                            <span className="text-[var(--on-surface-variant)]">{pct}%</span>
+                            <span className="min-w-[44px] text-right font-semibold text-[var(--on-surface)]">
+                              {formatDuration(site.seconds)}
+                            </span>
+                          </span>
+                        </span>
+                        <span className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-container-highest)]">
+                          <span
+                            className="block h-full rounded-full"
+                            style={{
+                              width: `${Math.max(2, pct)}%`,
+                              backgroundColor: siteColor(site.domain),
+                            }}
+                          />
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
 
-            <AnimatePresence mode="wait" initial={false}>
-            <FadingBody
-              key={pageIndex}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.12 }}
-            >
-              {visibleRows.map((row) => (
-                <Fragment key={row.id}>
-                <TableRow
-                  className="border-[var(--outline-variant)]/40 hover:bg-[var(--surface-container)]"
-                >
-                  {row.getAllCells().map((cell) => {
-                    const isRightAligned =
-                      cell.column.id === 'visits' ||
-                      cell.column.id === 'avgSeconds' ||
-                      cell.column.id === 'exclude'
-                    return (
-                      <TableCell
-                        key={cell.id}
-                        className={`px-2 py-3 md:px-4 ${cell.column.id === 'avgSeconds' ? 'hidden md:table-cell' : ''} ${isRightAligned ? 'text-right' : 'text-left'}`}
-                      >
-                        {/* Called, not mounted: a new cell component on each live tick would drop focus and clicks. */}
-                        {typeof cell.column.columnDef.cell === 'function'
-                          ? cell.column.columnDef.cell(cell.getContext())
-                          : null}
-                      </TableCell>
-                    )
-                  })}
-                </TableRow>
-                <AnimatePresence initial={false}>
-                {expanded.has(row.original.domain) &&
-                  row.original.children.map((child) => (
-                    <SubdomainRow
-                      key={child.domain}
-                      stats={withAverage(child)}
-                      total={denominator}
-                      previous={canCompare ? (previousSeconds.get(child.domain) ?? 0) : null}
-                      onSelect={onSelectSite}
-                      onExclude={onExcludeDomain}
-                    />
-                  ))}
-                </AnimatePresence>
-                </Fragment>
-              ))}
-              {pageCount > 1 && visibleRows.length < PAGE_SIZE && (
-                <tr aria-hidden="true" style={{ height: (PAGE_SIZE - visibleRows.length) * ROW_HEIGHT }} />
-              )}
-            </FadingBody>
-            </AnimatePresence>
-          </Table>
+          <div className="hidden sm:block">
+            <Table>
+              <TableHeader>
+                {table.getHeaderGroups().map((headerGroup) => (
+                  <TableRow
+                    key={headerGroup.id}
+                    className="border-[var(--outline-variant)]/50 hover:bg-transparent"
+                  >
+                    {headerGroup.headers.map((header) => {
+                      const canSort = header.column.getCanSort()
+                      const sortDir = header.column.getIsSorted()
+                      const isRightAligned =
+                        header.id === 'visits' ||
+                        header.id === 'avgSeconds' ||
+                        header.id === 'exclude'
+                      const ariaSort =
+                        sortDir === 'asc'
+                          ? 'ascending'
+                          : sortDir === 'desc'
+                            ? 'descending'
+                            : canSort
+                              ? 'none'
+                              : undefined
+
+                      return (
+                        <TableHead
+                          key={header.id}
+                          aria-sort={ariaSort}
+                          className={`h-11 px-2 md:px-4 ${header.id === 'avgSeconds' ? 'hidden md:table-cell' : ''} text-xs font-medium text-[var(--on-surface-variant)] ${
+                            isRightAligned ? 'text-right' : 'text-left'
+                          }`}
+                        >
+                          {header.isPlaceholder ? null : canSort ? (
+                            <button
+                              type="button"
+                              onClick={header.column.getToggleSortingHandler()}
+                              className={`inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-xs)] px-1 py-0.5 transition-colors hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${
+                                isRightAligned ? 'ml-auto' : '-ml-1'
+                              }`}
+                            >
+                              <table.FlexRender header={header} />
+                              {sortDir === 'asc' ? (
+                                <ArrowUpward
+                                  className="size-3.5 fill-current text-[var(--primary)]"
+                                  aria-hidden="true"
+                                />
+                              ) : sortDir === 'desc' ? (
+                                <ArrowDownward
+                                  className="size-3.5 fill-current text-[var(--primary)]"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <UnfoldMore
+                                  className="size-3.5 fill-current opacity-50"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </button>
+                          ) : (
+                            <table.FlexRender header={header} />
+                          )}
+                        </TableHead>
+                      )
+                    })}
+                  </TableRow>
+                ))}
+              </TableHeader>
+
+              <AnimatePresence mode="wait" initial={false}>
+              <FadingBody
+                key={pageIndex}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.12 }}
+              >
+                {visibleRows.map((row) => (
+                  <Fragment key={row.id}>
+                  <TableRow
+                    className="border-[var(--outline-variant)]/40 hover:bg-[var(--surface-container)]"
+                  >
+                    {row.getAllCells().map((cell) => {
+                      const isRightAligned =
+                        cell.column.id === 'visits' ||
+                        cell.column.id === 'avgSeconds' ||
+                        cell.column.id === 'exclude'
+                      return (
+                        <TableCell
+                          key={cell.id}
+                          className={`px-2 py-3 md:px-4 ${cell.column.id === 'avgSeconds' ? 'hidden md:table-cell' : ''} ${isRightAligned ? 'text-right' : 'text-left'}`}
+                        >
+                          {/* Called, not mounted: a new cell component on each live tick would drop focus and clicks. */}
+                          {typeof cell.column.columnDef.cell === 'function'
+                            ? cell.column.columnDef.cell(cell.getContext())
+                            : null}
+                        </TableCell>
+                      )
+                    })}
+                  </TableRow>
+                  <AnimatePresence initial={false}>
+                  {expanded.has(row.original.domain) &&
+                    row.original.children.map((child) => (
+                      <SubdomainRow
+                        key={child.domain}
+                        stats={withAverage(child)}
+                        total={denominator}
+                        previous={canCompare ? (previousSeconds.get(child.domain) ?? 0) : null}
+                        onSelect={onSelectSite}
+                        onExclude={onExcludeDomain}
+                      />
+                    ))}
+                  </AnimatePresence>
+                  </Fragment>
+                ))}
+                {pageCount > 1 && visibleRows.length < PAGE_SIZE && (
+                  <tr aria-hidden="true" style={{ height: (PAGE_SIZE - visibleRows.length) * ROW_HEIGHT }} />
+                )}
+              </FadingBody>
+              </AnimatePresence>
+            </Table>
+          </div>
+          </>
         )}
         <Reveal show={pageCount > 1}>
           <TablePager

@@ -123,13 +123,17 @@ export function DailyActivityChart({
             />
             <XAxis
               dataKey="dateKey"
-              tickFormatter={(key: string) =>
-                points.find((point) => point.dateKey === key)?.shortLabel ?? ''
-              }
+              tickFormatter={(key: string) => {
+                const label = points.find((point) => point.dateKey === key)?.shortLabel ?? ''
+                if (dayCount <= 7 && typeof window !== 'undefined' && window.innerWidth < 640) {
+                  return label.replace(/^\d+\s+/, '').replace(/\s+\d+$/, '')
+                }
+                return label
+              }}
               tickLine={false}
               axisLine={false}
               tickMargin={8}
-              minTickGap={dayCount > 7 ? 20 : 8}
+              minTickGap={dayCount > 7 ? 20 : 6}
               interval={dayCount > 7 ? 'preserveStartEnd' : 0}
               tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }}
             />
