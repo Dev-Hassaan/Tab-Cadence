@@ -1,5 +1,5 @@
-import darkIcon from '../assets/brand-icon-dark.svg'
-import lightIcon from '../assets/brand-icon-light.svg'
+import darkIcon from '../assets/brand-mark-dark.svg'
+import lightIcon from '../assets/brand-mark-light.svg'
 import { cn } from '../lib/utils'
 
 /** The Tab Cadence mark. It fades between its light and dark versions with the theme. */

@@ -147,7 +147,7 @@ src/hooks/useDashboardData.ts      ← Dashboard hook (1s live timer + message h
 | `index.html` | Popup entry HTML (`<html class="popup-page">`, `#tab-cadence-root`) |
 | `dashboard.html` | Full-page dashboard entry HTML (`#tab-cadence-dashboard-root`) with inline light/dark background CSS to prevent white flash |
 | `public/icons/` | Toolbar and extensions page icons (PNG, 16, 32, 48 and 128px), copied to `dist/icons/` |
-| `src/assets/` | Icon artwork: light, dark, and the simpler 16px version. Re-export the PNGs after changing it |
+| `src/assets/` | `brand-icon-*`: artwork for the toolbar PNGs (re-export them after changing it). `brand-mark-*`: the mark without a background, used inside the app |
 | `src/components/BrandIcon.tsx` | The app mark in the popup and dashboard, light or dark with the theme |
 | `components.json` | `shadcn/ui` configuration pointing at `src/styles/tokens.css` |
 | `.oxlintrc.json` | Oxlint rules for React, TypeScript, and Oxc |
