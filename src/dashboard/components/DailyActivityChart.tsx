@@ -104,7 +104,7 @@ export function DailyActivityChart({
           config={CHART_CONFIG}
           initialDimension={{ width: 640, height: 260 }}
           // Bars are redrawn on each live tick, so clicks land on the chart behind them.
-          className="aspect-auto h-full min-h-[175px] w-full cursor-pointer sm:min-h-[260px] [&_.recharts-bar-rectangle]:pointer-events-none"
+          className="aspect-auto h-full min-h-[175px] w-full cursor-pointer sm:min-h-[260px] short:h-[160px] short:min-h-[160px] [&_.recharts-bar-rectangle]:pointer-events-none"
           aria-label={`Bar chart showing daily active browsing time over the last ${dayCount} days`}
         >
           <BarChart

@@ -87,7 +87,7 @@ export function SessionList({ entries, open, onDelete, onExport }: SessionListPr
             {needle ? `No sessions match "${query.trim()}".` : 'No sessions were logged on this day.'}
           </p>
         ) : (
-          <ul className="max-h-[420px] divide-y divide-[var(--outline-variant)]/40 overflow-y-auto">
+          <ul className="max-h-[420px] divide-y divide-[var(--outline-variant)]/40 overflow-y-auto short:max-h-[220px]">
             <AnimatePresence initial={false}>
             {shown.map((entry) => (
               <motion.li

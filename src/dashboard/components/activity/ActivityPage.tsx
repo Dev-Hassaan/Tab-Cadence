@@ -65,11 +65,11 @@ export function ActivityPage({ data }: { data: UseDashboardDataResult }) {
   }
 
   return (
-    <section className="mx-auto flex w-full max-w-[1120px] flex-col gap-4 sm:gap-6">
-      <header className="flex flex-col gap-3 sm:gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="space-y-0.5 sm:space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight text-[var(--on-surface)] sm:text-2xl">Activity</h1>
-          <p className="text-xs text-[var(--on-surface-variant)] sm:text-sm">
+    <section className="mx-auto flex w-full max-w-[1120px] flex-col gap-4 sm:gap-6 short:gap-3">
+      <header className="flex flex-col gap-3 sm:gap-4 md:flex-row md:items-center md:justify-between short:flex-row short:items-center short:justify-between short:gap-2.5">
+        <div className="space-y-0.5 sm:space-y-1 short:space-y-0.5">
+          <h1 className="text-xl font-semibold tracking-tight text-[var(--on-surface)] sm:text-2xl short:text-xl">Activity</h1>
+          <p className="text-xs text-[var(--on-surface-variant)] sm:text-sm short:text-xs">
             {formatFullDate(parseDateKey(dateKey))}
           </p>
         </div>

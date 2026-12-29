@@ -108,10 +108,10 @@ export function SettingsPage({ data }: SettingsPageProps) {
   }
 
   return (
-    <section className="mx-auto flex w-full max-w-[680px] flex-col gap-4 sm:gap-6">
-      <header className="space-y-0.5 sm:space-y-1">
+    <section className="mx-auto flex w-full max-w-[680px] flex-col gap-4 sm:gap-6 short:gap-3">
+      <header className="space-y-0.5 sm:space-y-1 short:space-y-0.5">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-semibold tracking-tight text-[var(--on-surface)] sm:text-2xl">
+          <h1 className="text-xl font-semibold tracking-tight text-[var(--on-surface)] sm:text-2xl short:text-xl">
             Settings
           </h1>
           {data.isPreviewMode && (

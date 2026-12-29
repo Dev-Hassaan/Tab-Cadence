@@ -195,7 +195,7 @@ export function DetailPanel({
         <Dialog.Popup
           ref={popupRef}
           initialFocus={popupRef}
-          className="fixed top-0 right-0 bottom-0 z-50 flex w-full flex-col gap-4 overflow-y-auto bg-[var(--surface-container-low)] p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[var(--on-surface)] shadow-xl transition-transform duration-300 outline-none data-ending-style:translate-x-full data-starting-style:translate-x-full sm:w-[min(400px,calc(100vw-3rem))] sm:rounded-l-[var(--radius-lg)] sm:p-5 motion-reduce:transition-none"
+          className="fixed top-0 right-0 bottom-0 z-50 flex w-full flex-col gap-4 overflow-y-auto bg-[var(--surface-container-low)] p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[var(--on-surface)] shadow-xl transition-transform duration-300 outline-none data-ending-style:translate-x-full data-starting-style:translate-x-full sm:w-[min(400px,calc(100vw-3rem))] sm:rounded-l-[var(--radius-lg)] sm:p-5 short:gap-3 short:p-3.5 motion-reduce:transition-none"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">

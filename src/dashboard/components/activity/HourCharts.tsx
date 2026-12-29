@@ -65,7 +65,7 @@ function DailyRhythm({ log }: { log: SessionLog }) {
         </div>
         <ChartContainer
           config={chartConfig}
-          className="aspect-auto h-40 w-full"
+          className="aspect-auto h-40 w-full short:h-28"
           aria-label="Curve of average active time by hour of day"
         >
           {/* The same hours for every weekday, so switching days compares fairly. */}

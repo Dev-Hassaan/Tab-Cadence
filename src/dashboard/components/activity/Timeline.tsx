@@ -59,7 +59,7 @@ export function Timeline({ entries }: { entries: SessionEntry[] }) {
           </p>
         )}
         {lanes.map((lane, row) => (
-          <div key={lane.name} className="flex h-8 items-center gap-2 sm:gap-3">
+          <div key={lane.name} className="flex h-8 items-center gap-2 sm:gap-3 short:h-6">
             <span className="flex w-20 shrink-0 items-center gap-1.5 text-xs text-[var(--on-surface)] sm:w-40 sm:gap-2">
               {lane.site ? (
                 <SiteIcon domain={lane.site} size={20} />

@@ -28,13 +28,13 @@ export function BadgesCards({ rewards }: { rewards: Rewards }) {
 
   return (
     <>
-      <Card>
+      <Card className="@container">
         <CardHeader>
           <CardTitle className="text-[var(--on-surface)]">Badges</CardTitle>
           <CardDescription>Rewards go to balance: they never ask for more browsing.</CardDescription>
         </CardHeader>
         <CardContent>
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="grid gap-2 @[480px]:grid-cols-2">
             {badges.map((badge) => {
               const date = unlocked[badge.id] ?? badge.earnedOn
               const Icon = date ? WorkspacePremium : Lock

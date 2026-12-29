@@ -38,18 +38,26 @@ export function SiteDonut(props: SiteDonutProps) {
   const animate = useEntranceAnimation(animationKey)
   const containerRef = useRef<HTMLDivElement>(null)
   const [availableWidth, setAvailableWidth] = useState<number | null>(null)
+  const [isShortViewport, setIsShortViewport] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.innerHeight <= 500,
+  )
 
   useEffect(() => {
-    const el = containerRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
+    const target = containerRef.current?.parentElement ?? containerRef.current
+    if (!target || typeof ResizeObserver === 'undefined') return
     const update = () => {
-      const next = Math.floor(el.getBoundingClientRect().width)
+      const next = Math.floor(target.getBoundingClientRect().width)
       if (next > 0) setAvailableWidth(next)
+      setIsShortViewport(window.innerHeight <= 500)
     }
     update()
     const observer = new ResizeObserver(update)
-    observer.observe(el)
-    return () => observer.disconnect()
+    observer.observe(target)
+    window.addEventListener('resize', update)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', update)
+    }
   }, [])
 
   const active = slices.find((slice) => slice.name === hovered)
@@ -71,7 +79,9 @@ export function SiteDonut(props: SiteDonutProps) {
   const basePad = baseCircle / 2 - MARGIN + 2
   const maxBox = size + basePad * 2
   const mobileCap = availableWidth !== null && availableWidth < 380 ? 228 : maxBox
-  const targetBox = availableWidth !== null ? Math.min(maxBox, availableWidth, mobileCap) : maxBox
+  const shortCap = isShortViewport ? 180 : maxBox
+  const targetBox =
+    availableWidth !== null ? Math.min(maxBox, availableWidth, mobileCap, shortCap) : Math.min(maxBox, shortCap)
   const scale = targetBox / maxBox
   const effectiveSize = Math.max(120, Math.round(size * scale))
   const circle = Math.max(26, Math.round(baseCircle * scale))
@@ -206,7 +216,7 @@ export function SiteDonut(props: SiteDonutProps) {
   )
 
   return (
-    <div ref={containerRef} className="flex w-full justify-center @[560px]:w-auto @[560px]:shrink-0">
+    <div ref={containerRef} className="flex w-full justify-center @[460px]:w-auto @[460px]:shrink-0">
       <Tooltip.Root open={isOver && Boolean(active)} trackCursorAxis="both">
         <Tooltip.Trigger render={chart} delay={0} closeOnClick={false} />
         <Tooltip.Portal>
