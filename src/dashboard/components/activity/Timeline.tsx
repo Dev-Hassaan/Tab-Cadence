@@ -59,8 +59,8 @@ export function Timeline({ entries }: { entries: SessionEntry[] }) {
           </p>
         )}
         {lanes.map((lane, row) => (
-          <div key={lane.name} className="flex h-8 items-center gap-3">
-            <span className="flex w-24 shrink-0 items-center gap-2 text-xs text-[var(--on-surface)] sm:w-40">
+          <div key={lane.name} className="flex h-8 items-center gap-2 sm:gap-3">
+            <span className="flex w-20 shrink-0 items-center gap-1.5 text-xs text-[var(--on-surface)] sm:w-40 sm:gap-2">
               {lane.site ? (
                 <SiteIcon domain={lane.site} size={20} />
               ) : (
@@ -101,7 +101,7 @@ export function Timeline({ entries }: { entries: SessionEntry[] }) {
           </div>
         ))}
         {hours > 0 && (
-          <div className="relative mr-0 ml-27 h-4 text-xs text-[var(--on-surface-variant)] tabular-nums sm:ml-43">
+          <div className="relative mr-0 ml-22 h-4 text-xs text-[var(--on-surface-variant)] tabular-nums sm:ml-43">
             {ticks.map((tick) => (
               <span
                 key={tick}

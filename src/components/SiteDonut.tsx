@@ -1,5 +1,5 @@
 import { Tooltip } from '@base-ui/react/tooltip'
-import { useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Cell, Pie, PieChart } from 'recharts'
 import { SiteIcon } from './SiteIcon'
 import { ChartContainer, type ChartConfig } from './ui/chart'
@@ -36,6 +36,22 @@ const breakAtDots = (name: string) => name.replaceAll('.', '.\u200b')
 export function SiteDonut(props: SiteDonutProps) {
   const { slices, total, size, hovered, onHover, onSelect, animationKey } = props
   const animate = useEntranceAnimation(animationKey)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [availableWidth, setAvailableWidth] = useState<number | null>(null)
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const update = () => {
+      const next = Math.floor(el.getBoundingClientRect().width)
+      if (next > 0) setAvailableWidth(next)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
   const active = slices.find((slice) => slice.name === hovered)
   // The card follows the pointer, so it only shows while the pointer is on the chart.
   const [isOver, setIsOver] = useState(false)
@@ -51,9 +67,15 @@ export function SiteDonut(props: SiteDonutProps) {
   )
 
   // The icon circles sit on the outer edge of the ring, so the chart needs a little more room.
-  const circle = size < 220 ? 34 : 48
+  const baseCircle = size < 220 ? 34 : 48
+  const basePad = baseCircle / 2 - MARGIN + 2
+  const maxBox = size + basePad * 2
+  const targetBox = availableWidth !== null ? Math.min(maxBox, availableWidth) : maxBox
+  const scale = targetBox / maxBox
+  const effectiveSize = Math.max(120, Math.round(size * scale))
+  const circle = Math.max(26, Math.round(baseCircle * scale))
   const pad = circle / 2 - MARGIN + 2
-  const box = size + pad * 2
+  const box = effectiveSize + pad * 2
   const inset = MARGIN + pad
 
   // Drawn over the chart and not as Recharts labels, which are rebuilt on every live tick
@@ -65,7 +87,7 @@ export function SiteDonut(props: SiteDonutProps) {
     const before = sweeps.slice(0, index).reduce((all, sweep) => all + sweep, 0)
     // Clockwise from twelve o'clock.
     const angle = ((before + sweeps[index] / 2) * Math.PI) / 180
-    const radius = (size / 2 - MARGIN) * OUTER
+    const radius = (effectiveSize / 2 - MARGIN) * OUTER
     return { slice, x: box / 2 + radius * Math.sin(angle), y: box / 2 - radius * Math.cos(angle) }
   })
 
@@ -78,7 +100,7 @@ export function SiteDonut(props: SiteDonutProps) {
       event.clientX - rect.left - rect.width / 2,
       event.clientY - rect.top - rect.height / 2,
     )
-    const radius = size / 2 - MARGIN
+    const radius = effectiveSize / 2 - MARGIN
     if (distance < radius * INNER - 1 || distance > radius * OUTER + 1) onHover(null)
   }
 
@@ -161,7 +183,7 @@ export function SiteDonut(props: SiteDonutProps) {
                     style={{ backgroundColor: slice.fill }}
                   />
                 ) : (
-                  <SiteIcon domain={slice.name} size={size < 220 ? 18 : 24} />
+                  <SiteIcon domain={slice.name} size={effectiveSize < 220 ? Math.max(14, Math.round(circle * 0.52)) : 24} />
                 )}
               </span>
             </div>
@@ -174,7 +196,7 @@ export function SiteDonut(props: SiteDonutProps) {
       >
         <span className="text-xs font-medium text-[var(--on-surface-variant)]">Total</span>
         <span
-          className={`${size < 220 ? 'text-lg' : 'text-2xl'} leading-tight font-semibold text-[var(--on-surface)] tabular-nums`}
+          className={`${effectiveSize < 190 ? 'text-base' : effectiveSize < 220 ? 'text-lg' : 'text-2xl'} leading-tight font-semibold text-[var(--on-surface)] tabular-nums`}
         >
           {formatDuration(total)}
         </span>
@@ -183,25 +205,27 @@ export function SiteDonut(props: SiteDonutProps) {
   )
 
   return (
-    <Tooltip.Root open={isOver && Boolean(active)} trackCursorAxis="both">
-      <Tooltip.Trigger render={chart} delay={0} closeOnClick={false} />
-      <Tooltip.Portal>
-        <Tooltip.Positioner sideOffset={14} collisionPadding={8} className="z-[60]">
-          <Tooltip.Popup
-            className={`${TIP_CLASS} max-w-[240px] transition duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none`}
-          >
-            {card && (
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2">
-                <span className="size-2 rounded-full" style={{ backgroundColor: card.fill }} />
-                <span className="font-medium break-words">{breakAtDots(card.name)}</span>
-                <span className="col-start-2 text-[var(--on-surface-variant)] tabular-nums">
-                  {formatDuration(card.seconds)} · {card.percent || '<1'}%
-                </span>
-              </div>
-            )}
-          </Tooltip.Popup>
-        </Tooltip.Positioner>
-      </Tooltip.Portal>
-    </Tooltip.Root>
+    <div ref={containerRef} className="flex w-full justify-center @[560px]:w-auto @[560px]:shrink-0">
+      <Tooltip.Root open={isOver && Boolean(active)} trackCursorAxis="both">
+        <Tooltip.Trigger render={chart} delay={0} closeOnClick={false} />
+        <Tooltip.Portal>
+          <Tooltip.Positioner sideOffset={14} collisionPadding={8} className="z-[60]">
+            <Tooltip.Popup
+              className={`${TIP_CLASS} max-w-[240px] transition duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none`}
+            >
+              {card && (
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2">
+                  <span className="size-2 rounded-full" style={{ backgroundColor: card.fill }} />
+                  <span className="font-medium break-words">{breakAtDots(card.name)}</span>
+                  <span className="col-start-2 text-[var(--on-surface-variant)] tabular-nums">
+                    {formatDuration(card.seconds)} · {card.percent || '<1'}%
+                  </span>
+                </div>
+              )}
+            </Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    </div>
   )
 }

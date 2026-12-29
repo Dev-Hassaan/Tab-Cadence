@@ -21,7 +21,7 @@ export function Popup() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex max-h-[600px] min-h-[480px] w-[var(--chrome-popup-width)] flex-col overflow-hidden bg-[var(--surface)] text-[var(--on-surface)]">
+      <div className="flex max-h-[600px] min-h-[480px] w-full max-w-[var(--chrome-popup-width)] flex-col overflow-hidden bg-[var(--surface)] text-[var(--on-surface)]">
         <Header
           theme={theme}
           isPreviewMode={isPreviewMode}

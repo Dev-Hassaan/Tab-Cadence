@@ -2,6 +2,21 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+@custom-variant nav-bottom {
+  @media (max-width: 639px), ((orientation: portrait) and (max-width: 1024px)) {
+    @slot;
+  }
+}
+@custom-variant nav-rail {
+  @media (min-width: 640px) and (orientation: landscape), (min-width: 1025px) {
+    @slot;
+  }
+}
+@custom-variant short {
+  @media (max-height: 500px) {
+    @slot;
+  }
+}
 
 :root {
   /* Layout & Chrome Extension Popup Dimensions */
@@ -213,7 +228,8 @@
 
   html.popup-page,
   html.popup-page body {
-    width: var(--chrome-popup-width);
+    width: 100%;
+    max-width: var(--chrome-popup-width);
     overflow-x: hidden;
   }
 }

@@ -58,7 +58,7 @@ export function DashboardApp() {
             rewardsEnabled={data.settings.rewardsEnabled}
             onToggleTheme={handleToggleTheme}
           />
-          <main className="flex-1 overflow-x-hidden px-6 py-8 md:px-10">
+          <main className="min-w-0 flex-1 overflow-x-hidden px-4 pt-5 pb-8 sm:px-6 nav-rail:py-8 md:px-10 nav-bottom:pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
             <DashboardRoutes data={data} />
           </main>
         </div>

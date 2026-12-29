@@ -73,7 +73,7 @@ export function ActivityPage({ data }: { data: UseDashboardDataResult }) {
             {formatFullDate(parseDateKey(dateKey))}
           </p>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             variant="ghost"
             size="icon-sm"
@@ -88,7 +88,7 @@ export function ActivityPage({ data }: { data: UseDashboardDataResult }) {
             value={dateKey}
             max={todayKey}
             onChange={(event) => setChosen(event.target.value)}
-            className="h-9 w-40 rounded-[var(--radius-full)] bg-[var(--surface-container-low)] px-3.5 text-sm scheme-light dark:scheme-dark"
+            className="h-9 w-36 rounded-[var(--radius-full)] bg-[var(--surface-container-low)] px-3.5 text-sm scheme-light sm:w-40 dark:scheme-dark"
           />
           <Button
             variant="ghost"

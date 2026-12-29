@@ -139,8 +139,8 @@ export function DomainTable({
           </CardDescription>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4">
-        <div className="relative w-56">
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto sm:gap-4">
+        <div className="relative w-full sm:w-56">
           <Search
             className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 fill-current text-[var(--on-surface-variant)]"
             aria-hidden="true"

@@ -32,17 +32,17 @@ export function RewardsStrip({ rewards, hasBudget, showLink }: RewardsStripProps
   const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
 
   return (
-    <Card className="flex-row flex-wrap items-center justify-between gap-x-6 gap-y-4 px-5 py-4">
-      <div className="flex min-w-0 items-center gap-4">
+    <Card className="flex-row flex-wrap items-center justify-between gap-x-6 gap-y-4 px-4 py-3.5 sm:px-5 sm:py-4">
+      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
         <span
-          className={`flex size-16 shrink-0 items-center justify-center rounded-full ${lit ? 'bg-[var(--chart-8)]/15 text-[var(--chart-8)]' : 'bg-[var(--surface-container-highest)] text-[var(--outline)]'}`}
+          className={`flex size-12 shrink-0 items-center justify-center rounded-full sm:size-16 ${lit ? 'bg-[var(--chart-8)]/15 text-[var(--chart-8)]' : 'bg-[var(--surface-container-highest)] text-[var(--outline)]'}`}
         >
-          <LocalFireDepartment className="size-10 fill-current" aria-hidden="true" />
+          <LocalFireDepartment className="size-8 fill-current sm:size-10" aria-hidden="true" />
         </span>
         <div className="min-w-0">
           {hasBudget ? (
             <p className="flex items-baseline gap-2 text-[var(--on-surface)]">
-              <span className="text-4xl leading-none font-bold tabular-nums">{streak.current}</span>
+              <span className="text-3xl leading-none font-bold tabular-nums sm:text-4xl">{streak.current}</span>
               <span className="text-base font-semibold">day streak</span>
             </p>
           ) : (
