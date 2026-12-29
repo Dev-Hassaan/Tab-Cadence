@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowDownward } from '@material-symbols-svg/react/rounded/icons/arrow-downward'
 import { ArrowUpward } from '@material-symbols-svg/react/rounded/icons/arrow-upward'
+import { ChevronRight } from '@material-symbols-svg/react/rounded/icons/chevron-right'
 import { Search } from '@material-symbols-svg/react/rounded/icons/search'
 import { SearchOff } from '@material-symbols-svg/react/rounded/icons/search-off'
 import { UnfoldMore } from '@material-symbols-svg/react/rounded/icons/unfold-more'
@@ -189,44 +190,106 @@ export function DomainTable({
               {visibleRows.map((row) => {
                 const site = row.original
                 const pct = Math.min(100, Math.round((site.seconds / denominator) * 100))
-                const isActive = activeDomain === site.domain
+                const hasChildren = site.children.length > 0
+                const isOpen = expanded.has(site.domain)
+                const isActive =
+                  activeDomain === site.domain ||
+                  site.children.some((child) => child.domain === activeDomain)
                 return (
                   <li key={row.id}>
-                    <button
-                      type="button"
-                      onClick={() => onSelectSite(site.domain)}
-                      className="flex w-full cursor-pointer items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-[var(--surface-container)] active:bg-[var(--surface-container-high)]"
-                    >
-                      <SiteIcon domain={site.domain} size={24} />
-                      <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="flex items-center justify-between gap-2 text-xs">
-                          <span className="truncate font-medium text-[var(--on-surface)]">
-                            {site.domain}
-                            {isActive && (
-                              <span
-                                className="ml-1.5 inline-block size-1.5 rounded-full bg-[var(--tertiary)] align-middle"
-                                aria-label="Currently active"
-                              />
-                            )}
-                          </span>
-                          <span className="flex shrink-0 items-center gap-2 tabular-nums">
-                            <span className="text-[var(--on-surface-variant)]">{pct}%</span>
-                            <span className="min-w-[44px] text-right font-semibold text-[var(--on-surface)]">
-                              {formatDuration(site.seconds)}
+                    <div className="flex w-full items-center gap-1 pr-3 pl-1.5 transition-colors hover:bg-[var(--surface-container)]">
+                      {hasChildren ? (
+                        <button
+                          type="button"
+                          onClick={() => toggle(site.domain)}
+                          aria-expanded={isOpen}
+                          aria-label={`${isOpen ? 'Hide' : 'Show'} subdomains of ${site.domain}`}
+                          className="flex h-10 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-full)] text-[var(--on-surface-variant)] hover:bg-[var(--surface-container-high)] focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+                        >
+                          <ChevronRight
+                            className={`size-4 fill-current transition-transform ${isOpen ? 'rotate-90' : ''}`}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      ) : (
+                        <span className="w-7 shrink-0" aria-hidden="true" />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onSelectSite(site.domain)}
+                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-2.5 text-left active:bg-[var(--surface-container-high)]"
+                      >
+                        <SiteIcon domain={site.domain} size={24} />
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          <span className="flex items-center justify-between gap-2 text-xs">
+                            <span className="flex min-w-0 items-center gap-1.5 font-medium text-[var(--on-surface)]">
+                              <span className="truncate">{site.domain}</span>
+                              {hasChildren && (
+                                <span className="shrink-0 rounded-[var(--radius-full)] bg-[var(--surface-container-high)] px-1.5 text-[10px] font-medium text-[var(--on-surface-variant)] tabular-nums">
+                                  {site.children.length}
+                                </span>
+                              )}
+                              {isActive && (
+                                <span
+                                  className="inline-block size-1.5 shrink-0 rounded-full bg-[var(--tertiary)]"
+                                  aria-label="Currently active"
+                                />
+                              )}
+                            </span>
+                            <span className="flex shrink-0 items-center gap-2 tabular-nums">
+                              <span className="text-[var(--on-surface-variant)]">{pct}%</span>
+                              <span className="min-w-[44px] text-right font-semibold text-[var(--on-surface)]">
+                                {formatDuration(site.seconds)}
+                              </span>
                             </span>
                           </span>
+                          <span className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-container-highest)]">
+                            <span
+                              className="block h-full rounded-full"
+                              style={{
+                                width: `${Math.max(2, pct)}%`,
+                                backgroundColor: siteColor(site.domain),
+                              }}
+                            />
+                          </span>
                         </span>
-                        <span className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-container-highest)]">
-                          <span
-                            className="block h-full rounded-full"
-                            style={{
-                              width: `${Math.max(2, pct)}%`,
-                              backgroundColor: siteColor(site.domain),
-                            }}
-                          />
-                        </span>
-                      </span>
-                    </button>
+                      </button>
+                    </div>
+                    <AnimatePresence initial={false}>
+                      {isOpen && hasChildren && (
+                        <motion.ul
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.2, ease: 'easeOut' }}
+                          className="overflow-hidden border-t border-[var(--outline-variant)]/30 bg-[var(--surface-container)]/50"
+                          aria-label={`${site.domain} subdomains`}
+                        >
+                          {site.children.map((child) => {
+                            const childPct = Math.min(100, Math.round((child.seconds / denominator) * 100))
+                            return (
+                              <li key={child.domain}>
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectSite(child.domain)}
+                                  className="flex w-full cursor-pointer items-center justify-between gap-2 py-2 pr-3 pl-11 text-left text-xs transition-colors hover:bg-[var(--surface-container-high)]"
+                                >
+                                  <span className="min-w-0 truncate text-[var(--on-surface-variant)]">
+                                    {child.domain}
+                                  </span>
+                                  <span className="flex shrink-0 items-center gap-2 tabular-nums">
+                                    <span className="text-[var(--on-surface-variant)]">{childPct}%</span>
+                                    <span className="min-w-[44px] text-right font-medium text-[var(--on-surface)]">
+                                      {formatDuration(child.seconds)}
+                                    </span>
+                                  </span>
+                                </button>
+                              </li>
+                            )
+                          })}
+                        </motion.ul>
+                      )}
+                    </AnimatePresence>
                   </li>
                 )
               })}

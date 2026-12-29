@@ -79,7 +79,7 @@ export function SiteDonut(props: SiteDonutProps) {
   const basePad = baseCircle / 2 - MARGIN + 2
   const maxBox = size + basePad * 2
   const mobileCap = availableWidth !== null && availableWidth < 380 ? 228 : maxBox
-  const shortCap = isShortViewport ? 180 : maxBox
+  const shortCap = isShortViewport ? 256 : maxBox
   const targetBox =
     availableWidth !== null ? Math.min(maxBox, availableWidth, mobileCap, shortCap) : Math.min(maxBox, shortCap)
   const scale = targetBox / maxBox
