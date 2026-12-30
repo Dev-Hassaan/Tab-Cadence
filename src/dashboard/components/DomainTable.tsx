@@ -4,6 +4,7 @@ import { ArrowUpward } from '@material-symbols-svg/react/rounded/icons/arrow-upw
 import { ChevronRight } from '@material-symbols-svg/react/rounded/icons/chevron-right'
 import { Search } from '@material-symbols-svg/react/rounded/icons/search'
 import { SearchOff } from '@material-symbols-svg/react/rounded/icons/search-off'
+import { SwapVert } from '@material-symbols-svg/react/rounded/icons/swap-vert'
 import { UnfoldMore } from '@material-symbols-svg/react/rounded/icons/unfold-more'
 import { useTable, type SortingState } from '@tanstack/react-table'
 import { Fragment, useMemo, useState } from 'react'
@@ -159,14 +160,44 @@ export function DomainTable({
           />
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[var(--on-surface-variant)] select-none">
-          <Switch
-            checked={group}
-            onCheckedChange={(checked) => onGroupChange(Boolean(checked))}
-            aria-label="Group subdomains"
-          />
-          <span>Group subdomains</span>
-        </label>
+        <div className="flex w-full items-center justify-between gap-2.5 sm:w-auto sm:justify-start">
+          <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[var(--on-surface-variant)] select-none">
+            <Switch
+              checked={group}
+              onCheckedChange={(checked) => onGroupChange(Boolean(checked))}
+              aria-label="Group subdomains"
+            />
+            <span>Group subdomains</span>
+          </label>
+
+          {(() => {
+            const currentId = sorting[0]?.id ?? 'seconds'
+            const labels: Record<string, string> = {
+              seconds: 'Time',
+              visits: 'Visits',
+              domain: 'Domain',
+              avgSeconds: 'Avg',
+            }
+            const nextMap: Record<string, SortingState> = {
+              seconds: [{ id: 'visits', desc: true }],
+              visits: [{ id: 'domain', desc: false }],
+              domain: [{ id: 'seconds', desc: true }],
+              avgSeconds: [{ id: 'seconds', desc: true }],
+            }
+            const currentLabel = labels[currentId] ?? 'Time'
+            return (
+              <button
+                type="button"
+                onClick={() => setSorting(nextMap[currentId] ?? [{ id: 'seconds', desc: true }])}
+                aria-label={`Sorted by ${currentLabel}. Tap to change sort order.`}
+                className="flex shrink-0 cursor-pointer items-center gap-1 rounded-[var(--radius-full)] bg-[var(--surface-container-highest)] px-2.5 py-1.5 text-xs font-medium text-[var(--on-surface-variant)] transition-colors hover:text-[var(--on-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:hidden"
+              >
+                <SwapVert className="size-3.5 fill-current" aria-hidden="true" />
+                <span>{currentLabel}</span>
+              </button>
+            )
+          })()}
+        </div>
         </div>
       </CardHeader>
 
