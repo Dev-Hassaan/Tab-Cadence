@@ -50,7 +50,7 @@ export function RewardsStrip({ rewards, hasBudget, showLink }: RewardsStripProps
               Set a daily budget to start a streak
             </Link>
           )}
-          <p className="mt-0.5 truncate text-[11px] text-[var(--on-surface-variant)] sm:mt-1 sm:text-xs short:mt-0.5 short:text-[11px]">
+          <p className="mt-0.5 text-[11px] text-[var(--on-surface-variant)] sm:mt-1 sm:text-xs short:mt-0.5 short:text-[11px]">
             {hasBudget && `Best ${streak.best}`}
             {hasBudget && next && ' · '}
             {next && `Next: ${next.name} (${next.progress}/${next.goal})`}
