@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <img src="doc/screenshots/popup-dark.png" alt="Tab Cadence popup" width="300">
-  <img src="doc/screenshots/rewards-dark.png" alt="Tab Cadence rewards page" width="480">
+  <img src="doc/screenshots/popup-dark.png" alt="Tab Cadence popup" width="228">
+  <img src="doc/screenshots/rewards-dark.png" alt="Tab Cadence rewards page" width="562">
 </p>
 
 ## ✨ What you get
