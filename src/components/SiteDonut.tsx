@@ -216,7 +216,7 @@ export function SiteDonut(props: SiteDonutProps) {
   )
 
   return (
-    <div ref={containerRef} className="flex w-full justify-center @[460px]:w-auto @[460px]:shrink-0">
+    <div ref={containerRef} className="flex w-full justify-center @[560px]:w-auto @[560px]:shrink-0 short:@[460px]:w-auto short:@[460px]:shrink-0">
       <Tooltip.Root open={isOver && Boolean(active)} trackCursorAxis="both">
         <Tooltip.Trigger render={chart} delay={0} closeOnClick={false} />
         <Tooltip.Portal>

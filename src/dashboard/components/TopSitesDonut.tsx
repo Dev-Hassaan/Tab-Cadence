@@ -56,7 +56,7 @@ export function TopSitesDonut({
             </p>
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-4 @[460px]:flex-row @[460px]:gap-6 lg:gap-10">
+          <div className="flex flex-col items-center gap-4 @[560px]:flex-row @[560px]:gap-6 short:@[460px]:flex-row short:@[460px]:gap-6 lg:gap-10">
             <SiteDonut
               slices={slices}
               total={computedTotal}
