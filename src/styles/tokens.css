@@ -3,7 +3,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 @custom-variant nav-bottom {
-  @media (max-width: 639px), ((orientation: portrait) and (max-width: 1024px)) {
+  @media (width < 640px), ((orientation: portrait) and (width < 1025px)) {
     @slot;
   }
 }
