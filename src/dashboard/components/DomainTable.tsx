@@ -30,7 +30,7 @@ import { siteColor } from '../../lib/siteColor'
 import { Reveal } from '../../components/motion/Reveal'
 import { SiteIcon } from '../../components/SiteIcon'
 import { tableConfig, useDomainColumns, type DomainRow } from './domainColumns'
-import { SubdomainRow, withAverage } from './SubdomainRow'
+import { ExcludeButton, SubdomainRow, withAverage } from './SubdomainRow'
 import { TablePager } from './TablePager'
 
 export interface DomainTableProps {
@@ -254,6 +254,7 @@ export function DomainTable({
                           </span>
                         </span>
                       </button>
+                      <ExcludeButton domain={site.domain} onExclude={onExcludeDomain} />
                     </div>
                     <AnimatePresence initial={false}>
                       {isOpen && hasChildren && (
@@ -268,11 +269,11 @@ export function DomainTable({
                           {site.children.map((child) => {
                             const childPct = Math.min(100, Math.round((child.seconds / denominator) * 100))
                             return (
-                              <li key={child.domain}>
+                              <li key={child.domain} className="flex items-center gap-1 pr-3 transition-colors hover:bg-[var(--surface-container-high)]">
                                 <button
                                   type="button"
                                   onClick={() => onSelectSite(child.domain)}
-                                  className="flex w-full cursor-pointer items-center justify-between gap-2 py-2 pr-3 pl-11 text-left text-xs transition-colors hover:bg-[var(--surface-container-high)]"
+                                  className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 py-2 pl-11 text-left text-xs"
                                 >
                                   <span className="min-w-0 truncate text-[var(--on-surface-variant)]">
                                     {child.domain}
@@ -284,6 +285,7 @@ export function DomainTable({
                                     </span>
                                   </span>
                                 </button>
+                                <ExcludeButton domain={child.domain} onExclude={onExcludeDomain} />
                               </li>
                             )
                           })}
