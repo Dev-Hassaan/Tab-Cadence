@@ -1,45 +1,39 @@
 # Tab Cadence — Agent Rules
 
-## 1. Keep Code Simple
-Avoid over-engineering and unnecessary abstractions.
-Do not wrap one-off code in extra helper files; only extract shared functions when reused in 2+ places.
-Build only what the current phase asks for.
+## Code
+- Keep it simple. Build only what was asked.
+- Extract shared code only when it's used in 2+ places.
+- Use clear names. Keep each file to one job and under 400 lines.
 
-## 2. Explain Simply
-Use plain, everyday words in chat replies and `README.md` so anyone can follow along.
-Define technical terms right away when you need them.
-Notes inside `doc/` may use exact technical terms when briefly explained.
-Focus on what changed and why it helps the user.
+## Guardrails
+- Only `src/background/` writes to `chrome.storage.local`.
+- Never use `localStorage`, `@mui/material`, `@mui/icons-material`, or CDN fonts or scripts.
+- Never use `setInterval` in the service worker. Date keys are local `YYYY-MM-DD`.
+- No shared runtime imports between `src/background/` and the screens.
 
-## 3. Document Placement
-Keep `README.md` (and this `AGENT.md`) in the project root.
-Put every other guide, spec, and technical note inside `doc/`.
+## UI
+- Use `src/styles/tokens.css` and keep the popup 400px wide.
+- Use `@material-symbols-svg/react/rounded` icons, replacing any Lucide icons from `shadcn/ui`.
 
-## 4. Readable and Maintainable
-Write clear, straightforward code with obvious names.
-Keep each file focused on one clear job and under ~400 lines; split by responsibility when it grows larger.
-Prefer small, easy-to-follow edits over clever tricks.
+## Packages
+- Reuse installed packages first. Search npm before building something complex.
+- Report every install: name, version, package manager, author and stars ("unverified" if unknown).
 
-## 5. Extension Guardrails
-Never use `localStorage`, `@mui/material`, `@mui/icons-material`, or external CDN fonts/scripts (keeps the app offline-safe).
-Never use `setInterval` in the MV3 service worker; always key dates by local `YYYY-MM-DD`.
-Only `src/background/` may write to `chrome.storage.local`.
-Avoid sharing runtime imports between `src/background/` and `src/popup/` unless `manifest.json` enables `"type": "module"`.
+## Tools
+- Use `context7` before writing code for a third-party library.
+- Use `chrome-devtools` to check layout, both themes and console errors.
+- Use `coderabbit` to review each feature or PR.
+- Use `swarm` only for large, independent tasks.
+- If a tool isn't available, say what wasn't checked.
 
-## 6. UI, Docs, and Verification
-Use tokens from `src/styles/tokens.css`, keep the popup `400px` wide, and use `@material-symbols-svg/react/rounded` icons.
-When adding or updating `shadcn/ui` components, replace any Lucide icons with Material Symbols to keep the Google theme consistent.
-Update `README.md` whenever you add or change files, permissions, or storage keys.
-Run `npm run lint` (0 errors) and `npm run build` before finishing, and never commit `dist/`.
+## Finishing
+- `npm test`, `npm run lint` (0 errors) and `npm run build` must pass. Never commit `dist/`.
+- Update `README.md` for features, install steps or permissions, and `doc/` for design, data or testing.
 
-## 7. Packages and Dependencies
-Before building something new or complex, search the web and npm for a well-maintained package that solves the exact need.
-Reuse already-installed packages first, and avoid adding heavy or redundant packages for trivial tasks.
-Whenever you install a package, report: {Package Name} | {Package Version} | {Package Manager} | {Package Author} | {Package Review (Stars)}.
-If live stars or author info cannot be verified, write "unverified" instead of guessing.
+## Writing
+- In chat, use plain words, explain terms, and say what changed and why.
+- `README.md` describes the app as it is now: no change logs, plans or to-do lists.
 
-## 8. MCP Tools
-Use `context7` before writing code for third-party libraries or newly installed packages to verify current APIs.
-Use `chrome-devtools` after `npm run build` to verify UI layout, light/dark tokens, and zero console errors.
-Use `coderabbit` to review completed feature slices or PRs before finalizing changes.
-Use `swarm` only for large, independent parallel tasks (or full-page UX checks)—skip it for small single-file edits.
+## Branches
+- `type/short-description` from the latest `main`, one per pull request.
+- Types: `feat`, `fix`, `ui`, `docs`, `refactor`, `perf`, `test`, `chore`.
