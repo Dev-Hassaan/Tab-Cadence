@@ -10,12 +10,12 @@
 </p>
 
 <p align="center">
-  <img src="doc/screenshots/dashboard.png" alt="Tab Cadence dashboard" width="800">
+  <img src="doc/screenshots/dashboard-dark.png" alt="Tab Cadence dashboard" width="800">
 </p>
 
 <p align="center">
-  <img src="doc/screenshots/popup.png" alt="Tab Cadence popup" width="300">
-  <img src="doc/screenshots/rewards.png" alt="Tab Cadence rewards page" width="480">
+  <img src="doc/screenshots/popup-dark.png" alt="Tab Cadence popup" width="300">
+  <img src="doc/screenshots/rewards-dark.png" alt="Tab Cadence rewards page" width="480">
 </p>
 
 ## ✨ What you get
