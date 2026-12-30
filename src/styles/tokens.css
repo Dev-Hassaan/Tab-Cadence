@@ -229,7 +229,6 @@
   html.popup-page,
   html.popup-page body {
     width: var(--chrome-popup-width);
-    max-width: 100vw;
     overflow-x: hidden;
   }
 }
