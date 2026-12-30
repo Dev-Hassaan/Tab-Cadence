@@ -29,25 +29,46 @@ export function NavigationRail({
 }: NavigationRailProps) {
   const isDark = resolvedTheme === 'dark'
 
-  return (
-    <aside className="sticky top-0 flex h-screen w-20 shrink-0 flex-col items-center justify-between border-r border-[var(--outline-variant)] bg-[var(--surface-container-low)] py-4">
-      <div className="flex w-full flex-col items-center gap-6">
-        <BrandIcon className="h-11 w-11" />
+  const themeButton = (extraClass = '') => (
+    <Tip content={isDark ? 'Switch to light theme' : 'Switch to dark theme'}>
+      <button
+        type="button"
+        onClick={onToggleTheme}
+        aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+        className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-full)] text-[var(--on-surface-variant)] transition-colors hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${extraClass}`}
+      >
+        {isDark ? (
+          <LightMode className="h-5 w-5 fill-current" aria-hidden="true" />
+        ) : (
+          <DarkMode className="h-5 w-5 fill-current" aria-hidden="true" />
+        )}
+      </button>
+    </Tip>
+  )
 
-        <nav aria-label="Dashboard navigation" className="flex w-full flex-col items-center gap-3">
+  return (
+    <aside className="fixed right-0 bottom-0 left-0 z-30 flex w-full shrink-0 flex-row items-center justify-around border-t border-[var(--outline-variant)] bg-[var(--surface-container-low)]/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md short:pt-1 short:pb-[max(0.25rem,env(safe-area-inset-bottom))] nav-rail:sticky nav-rail:top-0 nav-rail:right-auto nav-rail:bottom-auto nav-rail:left-auto nav-rail:h-screen nav-rail:w-20 nav-rail:flex-col nav-rail:justify-between nav-rail:border-t-0 nav-rail:border-r nav-rail:px-0 nav-rail:py-4 nav-rail:short:w-16 nav-rail:short:py-2 nav-rail:short:pl-[env(safe-area-inset-left)]">
+      <div className="flex w-full flex-row items-center justify-around nav-rail:flex-col nav-rail:justify-start nav-rail:gap-6 nav-rail:short:gap-3">
+        <BrandIcon className="hidden h-11 w-11 nav-rail:block nav-rail:short:h-8 nav-rail:short:w-8" />
+
+        <nav
+          aria-label="Dashboard navigation"
+          className="flex w-full flex-row items-center justify-around gap-1 nav-rail:flex-col nav-rail:gap-3 nav-rail:short:gap-2"
+        >
           {NAV_ITEMS.filter((item) => rewardsEnabled || item.to !== '/rewards').map(({ to, label, Icon }) => (
             <NavLink
               key={to}
               to={to}
-              className="group flex w-full flex-col items-center gap-1 text-[11px] font-medium outline-none"
+              aria-label={label}
+              className="group flex flex-1 flex-col items-center gap-0.5 text-[11px] font-medium outline-none short:gap-0 nav-rail:w-full nav-rail:flex-none nav-rail:gap-1 nav-rail:short:gap-0"
             >
               {({ isActive }) => (
                 <>
                   <span
                     className={
                       isActive
-                        ? 'flex h-8 w-14 items-center justify-center rounded-[var(--radius-full)] bg-[var(--secondary-container)] text-[var(--on-secondary-container)] transition-colors'
-                        : 'flex h-8 w-14 items-center justify-center rounded-[var(--radius-full)] text-[var(--on-surface-variant)] transition-colors group-hover:bg-[var(--surface-container-high)] group-hover:text-[var(--on-surface)] group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-[var(--primary)]'
+                        ? 'flex h-8 w-12 items-center justify-center rounded-[var(--radius-full)] bg-[var(--secondary-container)] text-[var(--on-secondary-container)] transition-colors sm:w-14 nav-rail:short:h-8 nav-rail:short:w-11'
+                        : 'flex h-8 w-12 items-center justify-center rounded-[var(--radius-full)] text-[var(--on-surface-variant)] transition-colors group-hover:bg-[var(--surface-container-high)] group-hover:text-[var(--on-surface)] group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-[var(--primary)] sm:w-14 nav-rail:short:h-8 nav-rail:short:w-11'
                     }
                   >
                     <Icon className="h-5 w-5 fill-current" aria-hidden="true" />
@@ -55,8 +76,8 @@ export function NavigationRail({
                   <span
                     className={
                       isActive
-                        ? 'text-[var(--on-surface)]'
-                        : 'text-[var(--on-surface-variant)]'
+                        ? 'text-[var(--on-surface)] short:hidden'
+                        : 'text-[var(--on-surface-variant)] short:hidden'
                     }
                   >
                     {label}
@@ -68,20 +89,9 @@ export function NavigationRail({
         </nav>
       </div>
 
-      <Tip content={isDark ? 'Switch to light theme' : 'Switch to dark theme'}>
-      <button
-        type="button"
-        onClick={onToggleTheme}
-        aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-[var(--radius-full)] text-[var(--on-surface-variant)] transition-colors hover:bg-[var(--surface-container-high)] hover:text-[var(--on-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
-      >
-        {isDark ? (
-          <LightMode className="h-5 w-5 fill-current" aria-hidden="true" />
-        ) : (
-          <DarkMode className="h-5 w-5 fill-current" aria-hidden="true" />
-        )}
-      </button>
-      </Tip>
+      <div className="hidden nav-rail:block">
+        {themeButton('nav-rail:short:h-8 nav-rail:short:w-8')}
+      </div>
     </aside>
   )
 }

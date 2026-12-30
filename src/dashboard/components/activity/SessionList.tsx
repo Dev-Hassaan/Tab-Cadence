@@ -60,8 +60,8 @@ export function SessionList({ entries, open, onDelete, onExport }: SessionListPr
             {shown.length} {shown.length === 1 ? 'session' : 'sessions'} on this day
           </CardDescription>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-52">
+        <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+          <div className="relative w-full sm:w-52">
             <Search
               className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 fill-current text-[var(--on-surface-variant)]"
               aria-hidden="true"
@@ -75,7 +75,7 @@ export function SessionList({ entries, open, onDelete, onExport }: SessionListPr
               className="h-9 rounded-[var(--radius-full)] bg-[var(--surface-container-highest)] pl-8 text-sm"
             />
           </div>
-          <Button variant="outline" className="h-9 rounded-[var(--radius-full)] px-4" onClick={onExport}>
+          <Button variant="outline" className="h-9 w-full rounded-[var(--radius-full)] px-4 sm:w-auto" onClick={onExport}>
             <Download className="size-4 fill-current" aria-hidden="true" />
             Export all as CSV
           </Button>
@@ -87,7 +87,7 @@ export function SessionList({ entries, open, onDelete, onExport }: SessionListPr
             {needle ? `No sessions match "${query.trim()}".` : 'No sessions were logged on this day.'}
           </p>
         ) : (
-          <ul className="max-h-[420px] divide-y divide-[var(--outline-variant)]/40 overflow-y-auto">
+          <ul className="max-h-[420px] divide-y divide-[var(--outline-variant)]/40 overflow-y-auto short:max-h-[220px]">
             <AnimatePresence initial={false}>
             {shown.map((entry) => (
               <motion.li
@@ -98,18 +98,21 @@ export function SessionList({ entries, open, onDelete, onExport }: SessionListPr
                 transition={{ duration: 0.2 }}
                 className="overflow-hidden"
               >
-              <div className="flex items-center gap-3 py-2">
+              <div className="flex items-center gap-2.5 py-2 sm:gap-3 sm:py-2.5">
                 <span
                   className="size-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: siteColor(mainDomain(entry.domain)) }}
                   aria-hidden="true"
                 />
-                <span className="w-32 shrink-0 text-xs text-[var(--on-surface-variant)] tabular-nums">
+                <span className="hidden w-32 shrink-0 text-xs text-[var(--on-surface-variant)] tabular-nums sm:inline">
                   {clock.format(entry.start)} – {clock.format(entry.end)}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-[var(--on-surface)]">{entry.domain}</span>
                   <span className="block text-xs text-[var(--on-surface-variant)]">
+                    <span className="tabular-nums sm:hidden">
+                      {clock.format(entry.start)} – {clock.format(entry.end)} ·{' '}
+                    </span>
                     {entry.type === 'listening' ? 'Listening · ' : ''}
                     {open.has(entry) ? 'Still running' : REASONS[entry.reason]}
                   </span>

@@ -27,7 +27,7 @@ export function StreakCalendar({ rewards }: { rewards: Rewards }) {
   const title = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(first)
 
   return (
-    <Card className="gap-4 p-5 text-[var(--on-surface)]">
+    <Card className="gap-3 p-3.5 text-[var(--on-surface)] sm:gap-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <Button
               variant="ghost"

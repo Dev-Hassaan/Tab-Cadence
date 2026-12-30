@@ -41,7 +41,7 @@ export function HourStacks({ dateKey, entries }: { dateKey: string; entries: Ses
       <CardContent className="flex flex-1 flex-col justify-end gap-3">
         <ChartContainer
           config={config}
-          className="aspect-auto h-52 w-full"
+          className="aspect-auto h-52 w-full short:h-32"
           aria-label="Stacked bar chart of active time per site in each hour of this day"
         >
           <BarChart data={data} margin={{ left: 4, right: 4 }}>

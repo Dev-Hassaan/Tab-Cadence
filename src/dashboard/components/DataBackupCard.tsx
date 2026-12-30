@@ -213,12 +213,12 @@ export function DataBackupCard({ data }: DataBackupCardProps) {
               Save or restore your {dayCount} {dayCount === 1 ? 'day' : 'days'} of history.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:items-center">
             <Button
               type="button"
               variant="outline"
               onClick={() => void handleExport()}
-              className="h-9 rounded-[var(--radius-full)] px-4"
+              className="h-9 w-full rounded-[var(--radius-full)] px-3 sm:w-auto sm:px-4"
             >
               <Download className="size-4 fill-current" aria-hidden="true" />
               Export JSON
@@ -236,7 +236,7 @@ export function DataBackupCard({ data }: DataBackupCardProps) {
               variant="outline"
               disabled={isImporting}
               onClick={() => fileInputRef.current?.click()}
-              className="h-9 rounded-[var(--radius-full)] px-4"
+              className="h-9 w-full rounded-[var(--radius-full)] px-3 sm:w-auto sm:px-4"
             >
               <Upload className="size-4 fill-current" aria-hidden="true" />
               {isImporting ? 'Importing...' : 'Import JSON'}
@@ -280,7 +280,7 @@ export function DataBackupCard({ data }: DataBackupCardProps) {
                 <Button
                   type="button"
                   variant="destructive"
-                  className="h-9 rounded-[var(--radius-full)] bg-[var(--error-container)] px-4 text-[var(--on-error-container)] hover:bg-[var(--error)] hover:text-[var(--on-error)]"
+                  className="h-9 w-full rounded-[var(--radius-full)] bg-[var(--error-container)] px-4 text-[var(--on-error-container)] hover:bg-[var(--error)] hover:text-[var(--on-error)] sm:w-auto"
                 />
               }
             >

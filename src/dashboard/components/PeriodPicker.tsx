@@ -18,7 +18,7 @@ export interface PeriodPickerProps {
 }
 
 const inputClass =
-  'h-9 w-36 rounded-[var(--radius-full)] bg-[var(--surface-container-low)] px-3.5 text-sm text-[var(--on-surface)] scheme-light dark:scheme-dark'
+  'h-9 w-full rounded-[var(--radius-full)] bg-[var(--surface-container-low)] px-3.5 text-sm text-[var(--on-surface)] scheme-light sm:w-36 dark:scheme-dark'
 
 export function PeriodPicker({
   timeframe,

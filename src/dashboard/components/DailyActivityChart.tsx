@@ -89,10 +89,10 @@ export function DailyActivityChart({
             {isToday ? 'Today next to the 6 days before' : `${dayCount} days`}. Click a bar to see that day.
           </CardDescription>
         </div>
-        <div className="tabular-nums shrink-0 rounded-[var(--radius-full)] bg-[var(--surface-container-high)] px-2.5 py-1 text-xs font-medium text-[var(--on-surface)]">
+        <div className="tabular-nums max-w-full rounded-[var(--radius-full)] bg-[var(--surface-container-high)] px-2.5 py-1 text-xs font-medium text-[var(--on-surface)]">
           {formatDuration(badgeSeconds)}
           {average > 0 && (
-            <span className="text-[var(--on-surface-variant)]">
+            <span className="hidden text-[var(--on-surface-variant)] sm:inline">
               {' '}
               · dashed: {formatDuration(average)} a day
             </span>
@@ -104,7 +104,7 @@ export function DailyActivityChart({
           config={CHART_CONFIG}
           initialDimension={{ width: 640, height: 260 }}
           // Bars are redrawn on each live tick, so clicks land on the chart behind them.
-          className="aspect-auto h-full min-h-[260px] w-full cursor-pointer [&_.recharts-bar-rectangle]:pointer-events-none"
+          className="aspect-auto h-full min-h-[175px] w-full cursor-pointer sm:min-h-[260px] short:h-[160px] short:min-h-[160px] [&_.recharts-bar-rectangle]:pointer-events-none"
           aria-label={`Bar chart showing daily active browsing time over the last ${dayCount} days`}
         >
           <BarChart
@@ -123,13 +123,17 @@ export function DailyActivityChart({
             />
             <XAxis
               dataKey="dateKey"
-              tickFormatter={(key: string) =>
-                points.find((point) => point.dateKey === key)?.shortLabel ?? ''
-              }
+              tickFormatter={(key: string) => {
+                const label = points.find((point) => point.dateKey === key)?.shortLabel ?? ''
+                if (dayCount <= 7 && typeof window !== 'undefined' && window.innerWidth < 640) {
+                  return label.replace(/^\d+\s+/, '').replace(/\s+\d+$/, '')
+                }
+                return label
+              }}
               tickLine={false}
               axisLine={false}
               tickMargin={8}
-              minTickGap={dayCount > 7 ? 20 : 8}
+              minTickGap={dayCount > 7 ? 20 : 6}
               interval={dayCount > 7 ? 'preserveStartEnd' : 0}
               tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }}
             />

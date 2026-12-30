@@ -103,7 +103,7 @@ export function ActivityHeatmap({ dailyRecords, onSelectDay }: ActivityHeatmapPr
 
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="tabular-nums min-h-[28px] rounded-[var(--radius-full)] bg-[var(--surface-container-high)] px-3 py-1 text-xs font-medium text-[var(--on-surface)]"
+            className="tabular-nums min-h-[28px] max-w-full rounded-[var(--radius-full)] bg-[var(--surface-container-high)] px-3 py-1 text-xs font-medium text-[var(--on-surface)]"
             aria-live="polite"
           >
             {activeCell

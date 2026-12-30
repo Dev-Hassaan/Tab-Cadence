@@ -69,7 +69,7 @@ export function GoalsCard({ data }: { data: UseDashboardDataResult }) {
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 py-4">
+        <div className="flex flex-col gap-3 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
           <div className="space-y-0.5">
             <p className="text-sm font-medium text-[var(--on-surface)]">Daily Budget</p>
             <p className="text-xs text-[var(--on-surface-variant)]">Total active time you aim to stay under.</p>
@@ -80,7 +80,7 @@ export function GoalsCard({ data }: { data: UseDashboardDataResult }) {
               void data.updateSettings({ dailyBudgetMinutes: value === 'off' ? null : Number(value) })
             }
           >
-            <SelectTrigger aria-label="Daily budget" className={TRIGGER_CLASS}>
+            <SelectTrigger aria-label="Daily budget" className={`${TRIGGER_CLASS} w-full sm:w-auto`}>
               <SelectValue>{budget === null ? 'No budget' : minutesLabel(budget)}</SelectValue>
             </SelectTrigger>
             <SelectContent align="end">
@@ -101,7 +101,7 @@ export function GoalsCard({ data }: { data: UseDashboardDataResult }) {
               Optional. A day over any limit does not count toward your streak.
             </p>
           </div>
-          <form onSubmit={(event) => void handleAdd(event)} className="flex flex-wrap gap-2">
+          <form onSubmit={(event) => void handleAdd(event)} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <Input
               value={site}
               onChange={(event) => {
@@ -110,24 +110,26 @@ export function GoalsCard({ data }: { data: UseDashboardDataResult }) {
               }}
               placeholder="youtube.com"
               aria-label="Site to limit"
-              className="h-9 min-w-[160px] flex-1 rounded-[var(--radius-full)] bg-[var(--surface-container-highest)] px-3.5 text-sm"
+              className="h-9 w-full rounded-[var(--radius-full)] bg-[var(--surface-container-highest)] px-3.5 text-sm sm:min-w-[160px] sm:flex-1"
             />
-            <Select value={String(minutes)} onValueChange={(value) => setMinutes(Number(value))}>
-              <SelectTrigger aria-label="Daily limit for the site" className={TRIGGER_CLASS}>
-                <SelectValue>{minutesLabel(minutes)}</SelectValue>
-              </SelectTrigger>
-              <SelectContent align="end">
-                {LIMIT_CHOICES.map((choice) => (
-                  <SelectItem key={choice} value={String(choice)}>
-                    {minutesLabel(choice)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button type="submit" className="h-9 rounded-[var(--radius-full)] px-4">
-              <Add className="size-4 fill-current" aria-hidden="true" />
-              Add
-            </Button>
+            <div className="flex gap-2">
+              <Select value={String(minutes)} onValueChange={(value) => setMinutes(Number(value))}>
+                <SelectTrigger aria-label="Daily limit for the site" className={`${TRIGGER_CLASS} flex-1 sm:flex-none`}>
+                  <SelectValue>{minutesLabel(minutes)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end">
+                  {LIMIT_CHOICES.map((choice) => (
+                    <SelectItem key={choice} value={String(choice)}>
+                      {minutesLabel(choice)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button type="submit" className="h-9 shrink-0 rounded-[var(--radius-full)] px-4">
+                <Add className="size-4 fill-current" aria-hidden="true" />
+                Add
+              </Button>
+            </div>
           </form>
           <Reveal show={Boolean(error)}>
           {error && (
