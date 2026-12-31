@@ -1,4 +1,5 @@
 import type { EndReason } from '../types/tracking'
+import { refreshBadge } from './badge'
 import { endActive, endListening, flushActive, flushListening } from './sessions'
 import {
   type BackgroundStorage,
@@ -229,6 +230,7 @@ export async function syncTracking(
   if (activeChanged || listeningChanged || pruned || storage.pendingLog.length > 0) {
     await writeStorage(storage)
   }
+  await refreshBadge()
   return storage
 }
 
