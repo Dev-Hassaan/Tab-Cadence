@@ -33,12 +33,12 @@ describe('toolbar badge', () => {
     const worker = await startWorker()
     await worker.switchTo(worker.openTab('https://youtube.com/watch'))
     await worker.run(90)
-    expect(worker.state.mark).toBe('')
+    expect(worker.state.badge).toBe('')
 
     await set(worker, { showTimeBadge: true })
-    expect(worker.state.mark).toBe('1m')
+    expect(worker.state.badge).toBe('1m')
     await set(worker, { showTimeBadge: false })
-    expect(worker.state.mark).toBe('')
+    expect(worker.state.badge).toBe('')
   })
 
   it.each([
@@ -57,8 +57,8 @@ describe('toolbar badge', () => {
     })
     await worker.switchTo(worker.openTab('https://youtube.com/'))
     await set(worker, { showTimeBadge: true })
-    expect(worker.state.mark).toBe(text)
-    expect(worker.state.markColor).toBe(BLUE)
+    expect(worker.state.badge).toBe(text)
+    expect(worker.state.badgeColor).toBe(BLUE)
   })
 
   it('shows the pause mark whenever nothing is tracked', async () => {
@@ -78,18 +78,18 @@ describe('toolbar badge', () => {
   it('turns orange over the daily budget and says why', async () => {
     const worker = await tracking({ dailyBudgetMinutes: 1 })
     await worker.run(90)
-    expect(worker.state.markColor).toBe(ORANGE)
+    expect(worker.state.badgeColor).toBe(ORANGE)
     expect(worker.state.title).toBe('youtube.com: 1m · daily budget passed')
 
     await set(worker, { rewardsEnabled: false })
-    expect(worker.state.markColor).toBe(BLUE)
+    expect(worker.state.badgeColor).toBe(BLUE)
   })
 
   it('turns orange over a site limit, counting subdomains', async () => {
     const worker = await tracking({ siteLimits: { 'youtube.com': 1 } })
     await worker.switchTo(worker.openTab('https://m.youtube.com/'))
     await worker.run(90)
-    expect(worker.state.markColor).toBe(ORANGE)
+    expect(worker.state.badgeColor).toBe(ORANGE)
     expect(worker.state.title).toContain('site limit passed')
   })
 
@@ -107,13 +107,13 @@ describe('toolbar badge', () => {
 
     worker.state.failWrites = false
     await worker.run(30)
-    expect(worker.state.mark).toBe('1m')
+    expect(worker.state.badge).toBe('1m')
   })
 
   it('shows the current site again straight after history is cleared', async () => {
     const worker = await tracking()
     await worker.run(120)
     await worker.send({ type: 'CLEAR_HISTORY' })
-    expect(worker.state.mark).toBe('<1m')
+    expect(worker.state.badge).toBe('<1m')
   })
 })

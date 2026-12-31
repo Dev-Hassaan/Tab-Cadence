@@ -22,16 +22,12 @@ export class FakeCanvas {
       fillStyle: '',
       drawImage: () => {},
       beginPath: () => {},
-      measureText: (text: string) => ({ width: text.length * 4 }),
       roundRect() {},
       fill() {
         image.color = this.fillStyle
       },
       fillRect: () => {
         image.mark = 'pause'
-      },
-      fillText: (text: string) => {
-        image.mark = text
       },
       getImageData: () => image,
     }
@@ -57,7 +53,7 @@ export function createFakeChrome(store: Record<string, unknown> = {}) {
     session: {} as Record<string, unknown>,
     badge: '',
     badgeColor: '',
-    /** What is drawn on the icon: the time, `pause`, or nothing for the plain icon. */
+    /** What is drawn on the icon: `pause`, or nothing for the plain icon. */
     mark: '',
     markColor: '',
     title: '',

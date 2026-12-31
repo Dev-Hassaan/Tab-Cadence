@@ -1,6 +1,6 @@
 /** The one place that decides the toolbar icon, its badge and its hover text. */
 import type { ActiveSession, DailyRecord, TrackingSettings } from '../types/tracking'
-import { type IconMark, setToolbarIcon } from './icon'
+import { setToolbarIcon } from './icon'
 import { getLocalDateKey } from './time'
 
 const TITLE = 'Tab Cadence'
@@ -48,21 +48,22 @@ function overBudget(record: DailyRecord, domain: string, settings: TrackingSetti
   return null
 }
 
-/** `error` uses Chrome's larger badge; the time and pause mark are drawn into the icon. */
-async function show(title: string, mark: IconMark | null, error = false): Promise<void> {
-  await setToolbarIcon(mark)
-  if (error) {
-    await chrome.action.setBadgeBackgroundColor({ color: COLOR.error })
+/** `'pause'` is drawn into the icon; text goes in Chrome's badge. */
+async function show(title: string, mark: { text: string; color: string } | 'pause' | null) {
+  const badge = mark === 'pause' ? null : mark
+  await setToolbarIcon(mark === 'pause' ? COLOR.notTracking : null)
+  if (badge) {
+    await chrome.action.setBadgeBackgroundColor({ color: badge.color })
     await chrome.action.setBadgeTextColor({ color: '#ffffff' })
   }
-  await chrome.action.setBadgeText({ text: error ? '!' : '' })
+  await chrome.action.setBadgeText({ text: badge?.text ?? '' })
   await chrome.action.setTitle({ title })
 }
 
 async function draw(): Promise<void> {
   // Read every time: the worker restarts often and would otherwise forget a failed save.
   const { saveError } = await chrome.storage.session.get('saveError')
-  if (saveError) return show(`${TITLE} · your data could not be saved`, null, true)
+  if (saveError) return show(`${TITLE} · your data could not be saved`, { text: '!', color: COLOR.error })
 
   const stored = await chrome.storage.local.get(['settings', 'activeSession', 'dailyRecords'])
   const settings = stored.settings as TrackingSettings | undefined
@@ -70,7 +71,7 @@ async function draw(): Promise<void> {
 
   const session = stored.activeSession as ActiveSession | undefined
   if (!session || session.isPaused || !session.domain) {
-    return show(`${TITLE} · not tracking`, { pause: true, color: COLOR.notTracking })
+    return show(`${TITLE} · not tracking`, 'pause')
   }
 
   const records = stored.dailyRecords as Record<string, DailyRecord> | undefined

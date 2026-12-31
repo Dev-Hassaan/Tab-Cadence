@@ -37,7 +37,7 @@ Browser events (tabs, windows, idle, alarms) and messages from the screens
 
 ## The toolbar badge
 
-`src/background/badge.ts` decides what the toolbar shows. The time and pause mark are drawn into the icon by `icon.ts` at 16, 24 and 32px, because Chrome's own badge has a fixed size that hides most of the icon. Only the save warning uses Chrome's badge. It is redrawn after every tracking check and failed save, so it can lag by up to 30 seconds. The first match wins:
+`src/background/badge.ts` decides what the toolbar shows. The time and save warning use Chrome's badge, which fits about four characters. The pause mark is drawn into the icon by `icon.ts` at 16, 24 and 32px, because as badge text it looked blurry. It is redrawn after every tracking check and failed save, so it can lag by up to 30 seconds. The first match wins:
 
 | State | Badge | Colour |
 |---|---|---|

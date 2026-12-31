@@ -45,7 +45,7 @@ Load `dist/` with **Load unpacked**, then check:
 
 **Toolbar badge**
 - [ ] No time shows until **Show Time on the Toolbar Icon** is turned on, and it goes when turned off
-- [ ] `<1m`, `1h24` and the pause mark are easy to read and leave the icon visible
+- [ ] `<1m`, `1h24` and the pause mark fit and are easy to read
 - [ ] Pause, idle, lock and excluded pages show the pause mark
 - [ ] Passing the daily budget or a site limit turns it orange, and the hover text says why
 
