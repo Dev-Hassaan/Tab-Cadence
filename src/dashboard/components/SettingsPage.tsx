@@ -169,6 +169,24 @@ export function SettingsPage({ data }: SettingsPageProps) {
             </div>
           ))}
 
+          <div className="flex items-center justify-between gap-4 py-4">
+            <div className="space-y-0.5">
+              <p className="text-sm font-medium text-[var(--on-surface)]">
+                Show Time on the Toolbar Icon
+              </p>
+              <p className="text-xs text-[var(--on-surface-variant)]">
+                See today&apos;s time on the current site without opening the popup.
+              </p>
+            </div>
+            <Switch
+              checked={settings.showTimeBadge}
+              onCheckedChange={(checked) => {
+                void data.updateSettings({ showTimeBadge: Boolean(checked) })
+              }}
+              aria-label="Show time on the toolbar icon"
+            />
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-4 pt-4">
             <div className="space-y-0.5">
               <p className="text-sm font-medium text-[var(--on-surface)]">Idle Timeout</p>
