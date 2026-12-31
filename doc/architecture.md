@@ -42,9 +42,8 @@ Browser events (tabs, windows, idle, alarms) and messages from the screens
 | State | Badge | Colour |
 |---|---|---|
 | A save failed (shown even when the setting is off) | `!` | Red `#b3261e` |
-| `showTimeBadge` is off (the default), and you paused tracking or are on an excluded site | pause mark | Grey `#5f6368` |
-| `showTimeBadge` is off | nothing | |
 | No site is being tracked | pause mark | Grey `#5f6368` |
+| `showTimeBadge` is off (the default) | nothing | |
 | Over the daily budget or the site's limit | time | Orange `#c75f00` |
 | Tracking | time | Blue `#1a73e8` |
 

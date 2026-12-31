@@ -41,26 +41,6 @@ describe('toolbar badge', () => {
     expect(worker.state.badge).toBe('')
   })
 
-  it('shows a pause the user chose even with the time turned off', async () => {
-    const worker = await startWorker()
-    await worker.switchTo(worker.openTab('https://youtube.com/watch'))
-
-    await set(worker, { isTrackingPaused: true })
-    expect([worker.state.mark, worker.state.markColor]).toEqual(['pause', GREY])
-    await set(worker, { isTrackingPaused: false })
-    expect(worker.state.mark).toBe('')
-  })
-
-  it('marks an excluded site even with the time turned off', async () => {
-    const worker = await startWorker()
-    await set(worker, { excludedDomains: ['youtube.com'] })
-
-    await worker.switchTo(worker.openTab('https://m.youtube.com/watch'))
-    expect(worker.state.mark).toBe('pause')
-    await worker.switchTo(worker.openTab('https://github.com/'))
-    expect(worker.state.mark).toBe('')
-  })
-
   it.each([
     [30, '<1m'],
     [12 * 60, '12m'],
@@ -81,12 +61,14 @@ describe('toolbar badge', () => {
     expect(worker.state.badgeColor).toBe(BLUE)
   })
 
-  it('shows the pause mark whenever nothing is tracked', async () => {
-    const worker = await tracking()
+  it.each([true, false])('shows the pause mark whenever nothing is tracked (time %s)', async (on) => {
+    const worker = await tracking({ showTimeBadge: on, excludedDomains: ['github.com'] })
+    expect(worker.state.mark).toBe('')
     for (const stop of [
       () => worker.idle('locked'),
       () => worker.focus(false),
       () => worker.switchTo(worker.openTab('chrome://extensions')),
+      () => worker.switchTo(worker.openTab('https://github.com/')),
       () => set(worker, { isTrackingPaused: true }),
     ]) {
       await stop()
