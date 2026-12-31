@@ -16,6 +16,7 @@
 ## ✨ What you get
 
 - ⏱️ **Hands-free tracking.** Just browse. It pauses when you step away.
+- 🏷️ **Time on the icon.** Turn it on in Settings to see today's time on the current site in the toolbar.
 - 🍩 **Today at a glance.** Your total, a donut chart and your top sites, one click away.
 - 📊 **A full dashboard.** Trends, a year-long heatmap and a searchable site table.
 - 🧭 **Your day, hour by hour.** A timeline and session log you can tidy up.

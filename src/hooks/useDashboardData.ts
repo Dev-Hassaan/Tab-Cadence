@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS: TrackingSettings = {
   dailyBudgetMinutes: null,
   siteLimits: {},
   rewardsEnabled: true,
+  showTimeBadge: false,
 }
 
 const EMPTY_SESSION: ActiveSession = {

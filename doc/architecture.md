@@ -35,6 +35,20 @@ Browser events (tabs, windows, idle, alarms) and messages from the screens
 - **Watching and listening.** A tab playing sound keeps counting while you're idle. Sound from other tabs is recorded separately.
 - **Midnight.** Time is split between the two local days.
 
+## The toolbar badge
+
+`src/background/badge.ts` decides what the toolbar shows. The time and save warning use Chrome's badge, which fits about four characters. The pause mark is drawn into the icon by `icon.ts` at 16, 24 and 32px, because as badge text it looked blurry. It is redrawn after every tracking check and failed save, so it can lag by up to 30 seconds. The first match wins:
+
+| State | Badge | Colour |
+|---|---|---|
+| A save failed (shown even when the setting is off) | `!` | Red `#b3261e` |
+| No site is being tracked | pause mark | Grey `#5f6368` |
+| `showTimeBadge` is off (the default) | nothing | |
+| Over the daily budget or the site's limit | time | Orange `#c75f00` |
+| Tracking | time | Blue `#1a73e8` |
+
+The time is today's total for the current site, rounded down: `<1m`, `12m`, `1h24`, then whole hours from `10h`.
+
 ## Rules to keep
 
 - Only `src/background/` writes to storage.

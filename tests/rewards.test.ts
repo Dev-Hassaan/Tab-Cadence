@@ -107,6 +107,7 @@ describe('goals and badges in storage', () => {
       dailyBudgetMinutes: 120,
       siteLimits: { 'youtube.com': 30 },
       rewardsEnabled: true,
+      showTimeBadge: false,
     })
 
     await worker.send({ type: 'CLEAR_HISTORY' })

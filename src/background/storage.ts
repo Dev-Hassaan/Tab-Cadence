@@ -9,6 +9,7 @@ import type {
   ThemePreference,
   TrackingSettings,
 } from '../types/tracking'
+import { refreshBadge } from './badge'
 import { getLocalDateKey } from './time'
 
 export const SESSIONS_PREFIX = 'sessions:'
@@ -23,6 +24,7 @@ export const DEFAULT_SETTINGS: TrackingSettings = {
   dailyBudgetMinutes: null,
   siteLimits: {},
   rewardsEnabled: true,
+  showTimeBadge: false,
 }
 
 export const EMPTY_SESSION: ActiveSession = {
@@ -111,6 +113,7 @@ export function sanitizeSettings(
     dailyBudgetMinutes: base.dailyBudgetMinutes,
     siteLimits: { ...base.siteLimits },
     rewardsEnabled: base.rewardsEnabled,
+    showTimeBadge: base.showTimeBadge,
   }
 
   if (!isPlainObject(input)) {
@@ -148,6 +151,10 @@ export function sanitizeSettings(
 
   if (typeof input.trackListening === 'boolean') {
     next.trackListening = input.trackListening
+  }
+
+  if (typeof input.showTimeBadge === 'boolean') {
+    next.showTimeBadge = input.showTimeBadge
   }
 
   if (typeof input.rewardsEnabled === 'boolean') {
@@ -264,11 +271,10 @@ async function reportSave(error: unknown): Promise<void> {
   if (failed) {
     const message = error instanceof Error ? error.message : String(error)
     await chrome.storage.session.set({ saveError: { message, at: Date.now() } })
-    await chrome.action.setBadgeBackgroundColor({ color: '#d93025' })
   } else {
     await chrome.storage.session.remove('saveError')
   }
-  await chrome.action.setBadgeText({ text: failed ? '!' : '' })
+  await refreshBadge()
 }
 
 /** The one way to save: a failure (usually a full quota) is shown to the user. */

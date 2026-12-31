@@ -83,6 +83,8 @@ export interface TrackingSettings {
   /** Daily minutes per site, subdomains included. */
   siteLimits: Record<string, number>
   rewardsEnabled: boolean
+  /** Today's time on the current site, on the toolbar icon. */
+  showTimeBadge: boolean
 }
 
 /** Badge id to the day it was earned. */

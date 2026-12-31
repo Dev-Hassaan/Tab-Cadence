@@ -1,10 +1,13 @@
 import { vi } from 'vitest'
-import { createFakeChrome, type FakeTab } from './fakeChrome'
+import { createFakeChrome, FakeCanvas, type FakeTab } from './fakeChrome'
 
 /** Loads a fresh copy of the service worker against a fake `chrome` and clock. */
 export async function startWorker(store: Record<string, unknown> = {}) {
   const fake = createFakeChrome(store)
   vi.stubGlobal('chrome', fake.chrome)
+  vi.stubGlobal('OffscreenCanvas', FakeCanvas)
+  vi.stubGlobal('createImageBitmap', async () => ({}))
+  vi.stubGlobal('fetch', async () => ({ blob: async () => ({}) }))
   vi.resetModules()
   await import('../src/background/service-worker')
 

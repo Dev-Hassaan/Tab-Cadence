@@ -163,6 +163,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
       await mergeSessions(log.sessions)
       await writeStorage(storage, settingsUpdated)
       if (message.badges) await mergeBadges(message.badges)
+      await syncTracking(Date.now(), false, storage).catch(() => {})
       return { ok: true, importedDays: validation.importedDays }
     })
       .then((result) => sendResponse(result))
@@ -194,6 +195,9 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
         lastVisit: null,
         badges: {},
       })
+      // Restart the current visit now, so the badge does not wait for the next event.
+      // The history is already gone, so a failed sync must not report the clear as failed.
+      await syncTracking(Date.now()).catch(() => {})
       return { ok: true }
     })
       .then((result) => sendResponse(result))

@@ -9,6 +9,31 @@ export interface FakeTab {
   muted?: boolean
 }
 
+interface FakeImage {
+  mark: string
+  color: string
+}
+
+/** Enough of a canvas to tell what was drawn on the icon. */
+export class FakeCanvas {
+  getContext() {
+    const image: FakeImage = { mark: '', color: '' }
+    return {
+      fillStyle: '',
+      drawImage: () => {},
+      beginPath: () => {},
+      roundRect() {},
+      fill() {
+        image.color = this.fillStyle
+      },
+      fillRect: () => {
+        image.mark = 'pause'
+      },
+      getImageData: () => image,
+    }
+  }
+}
+
 function createEvent() {
   const listeners: ((...args: unknown[]) => unknown)[] = []
   return {
@@ -27,6 +52,11 @@ export function createFakeChrome(store: Record<string, unknown> = {}) {
     failWrites: false,
     session: {} as Record<string, unknown>,
     badge: '',
+    badgeColor: '',
+    /** What is drawn on the icon: `pause`, or nothing for the plain icon. */
+    mark: '',
+    markColor: '',
+    title: '',
   }
 
   const events = {
@@ -47,6 +77,7 @@ export function createFakeChrome(store: Record<string, unknown> = {}) {
   const chrome = {
     runtime: {
       id: 'test',
+      getURL: (path: string) => path,
       onInstalled: events.installed,
       onStartup: events.startup,
       onConnect: events.connect,
@@ -100,6 +131,8 @@ export function createFakeChrome(store: Record<string, unknown> = {}) {
         },
       },
       session: {
+        get: async (key: string) =>
+          structuredClone(key in state.session ? { [key]: state.session[key] } : {}),
         set: async (items: Record<string, unknown>) => {
           Object.assign(state.session, items)
         },
@@ -112,7 +145,17 @@ export function createFakeChrome(store: Record<string, unknown> = {}) {
       setBadgeText: async ({ text }: { text: string }) => {
         state.badge = text
       },
-      setBadgeBackgroundColor: async () => {},
+      setBadgeBackgroundColor: async ({ color }: { color: string }) => {
+        state.badgeColor = color
+      },
+      setBadgeTextColor: async () => {},
+      setIcon: async ({ imageData }: { imageData?: Record<number, FakeImage> }) => {
+        state.mark = imageData?.[16].mark ?? ''
+        state.markColor = imageData?.[16].color ?? ''
+      },
+      setTitle: async ({ title }: { title: string }) => {
+        state.title = title
+      },
     },
   }
 
