@@ -163,6 +163,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
       await mergeSessions(log.sessions)
       await writeStorage(storage, settingsUpdated)
       if (message.badges) await mergeBadges(message.badges)
+      await syncTracking(Date.now(), false, storage)
       return { ok: true, importedDays: validation.importedDays }
     })
       .then((result) => sendResponse(result))
@@ -194,6 +195,8 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
         lastVisit: null,
         badges: {},
       })
+      // Restart the current visit now, so the badge does not wait for the next event.
+      await syncTracking(Date.now())
       return { ok: true }
     })
       .then((result) => sendResponse(result))
