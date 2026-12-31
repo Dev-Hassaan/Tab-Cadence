@@ -27,6 +27,8 @@ export function createFakeChrome(store: Record<string, unknown> = {}) {
     failWrites: false,
     session: {} as Record<string, unknown>,
     badge: '',
+    badgeColor: '',
+    title: '',
   }
 
   const events = {
@@ -100,6 +102,8 @@ export function createFakeChrome(store: Record<string, unknown> = {}) {
         },
       },
       session: {
+        get: async (key: string) =>
+          structuredClone(key in state.session ? { [key]: state.session[key] } : {}),
         set: async (items: Record<string, unknown>) => {
           Object.assign(state.session, items)
         },
@@ -112,7 +116,13 @@ export function createFakeChrome(store: Record<string, unknown> = {}) {
       setBadgeText: async ({ text }: { text: string }) => {
         state.badge = text
       },
-      setBadgeBackgroundColor: async () => {},
+      setBadgeBackgroundColor: async ({ color }: { color: string }) => {
+        state.badgeColor = color
+      },
+      setBadgeTextColor: async () => {},
+      setTitle: async ({ title }: { title: string }) => {
+        state.title = title
+      },
     },
   }
 
