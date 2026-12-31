@@ -9,6 +9,7 @@ import type {
   ThemePreference,
   TrackingSettings,
 } from '../types/tracking'
+import { refreshBadge } from './badge'
 import { getLocalDateKey } from './time'
 
 export const SESSIONS_PREFIX = 'sessions:'
@@ -270,11 +271,10 @@ async function reportSave(error: unknown): Promise<void> {
   if (failed) {
     const message = error instanceof Error ? error.message : String(error)
     await chrome.storage.session.set({ saveError: { message, at: Date.now() } })
-    await chrome.action.setBadgeBackgroundColor({ color: '#d93025' })
   } else {
     await chrome.storage.session.remove('saveError')
   }
-  await chrome.action.setBadgeText({ text: failed ? '!' : '' })
+  await refreshBadge()
 }
 
 /** The one way to save: a failure (usually a full quota) is shown to the user. */
