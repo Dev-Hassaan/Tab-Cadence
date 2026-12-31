@@ -47,7 +47,7 @@ Load `dist/` with **Load unpacked**, then check:
 - [ ] No time shows until **Show Time on the Toolbar Icon** is turned on, and it goes when turned off
 - [ ] `<1m`, `1h24` and the pause mark fit and are easy to read
 - [ ] With the setting on, pause, idle, lock and excluded pages show the pause mark
-- [ ] With the setting off, only your own pause shows it
+- [ ] With the setting off, only your own pause and excluded sites show it
 - [ ] Passing the daily budget or a site limit turns it orange, and the hover text says why
 
 **Settings and backups**

@@ -51,6 +51,16 @@ describe('toolbar badge', () => {
     expect(worker.state.mark).toBe('')
   })
 
+  it('marks an excluded site even with the time turned off', async () => {
+    const worker = await startWorker()
+    await set(worker, { excludedDomains: ['youtube.com'] })
+
+    await worker.switchTo(worker.openTab('https://m.youtube.com/watch'))
+    expect(worker.state.mark).toBe('pause')
+    await worker.switchTo(worker.openTab('https://github.com/'))
+    expect(worker.state.mark).toBe('')
+  })
+
   it.each([
     [30, '<1m'],
     [12 * 60, '12m'],

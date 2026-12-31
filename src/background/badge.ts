@@ -1,6 +1,7 @@
 /** The one place that decides the toolbar icon, its badge and its hover text. */
 import type { ActiveSession, DailyRecord, TrackingSettings } from '../types/tracking'
 import { setToolbarIcon } from './icon'
+import { extractTrackableDomain, isDomainExcluded } from './storage'
 import { getLocalDateKey } from './time'
 
 const TITLE = 'Tab Cadence'
@@ -60,6 +61,15 @@ async function show(title: string, mark: { text: string; color: string } | 'paus
   await chrome.action.setTitle({ title })
 }
 
+/** Whether the tab in front is on a site you excluded from tracking. */
+async function onExcludedSite(excluded: string[]): Promise<boolean> {
+  if (excluded.length === 0) return false
+  const { id } = await chrome.windows.getLastFocused({ windowTypes: ['normal'] })
+  const [tab] = await chrome.tabs.query({ active: true, windowId: id })
+  const domain = extractTrackableDomain(tab?.url)
+  return domain !== null && isDomainExcluded(domain, excluded)
+}
+
 async function draw(): Promise<void> {
   // Read every time: the worker restarts often and would otherwise forget a failed save.
   const { saveError } = await chrome.storage.session.get('saveError')
@@ -67,9 +77,13 @@ async function draw(): Promise<void> {
 
   const stored = await chrome.storage.local.get(['settings', 'activeSession', 'dailyRecords'])
   const settings = stored.settings as TrackingSettings | undefined
-  // A pause the user chose is shown even with the time turned off, so it is not forgotten.
+  // Your own pause and your excluded sites are marked even with the time turned off.
   if (!settings?.showTimeBadge) {
-    return settings?.isTrackingPaused ? show(`${TITLE} · paused`, 'pause') : show(TITLE, null)
+    if (settings?.isTrackingPaused) return show(`${TITLE} · paused`, 'pause')
+    if (await onExcludedSite(settings?.excludedDomains ?? [])) {
+      return show(`${TITLE} · this site is not tracked`, 'pause')
+    }
+    return show(TITLE, null)
   }
 
   const session = stored.activeSession as ActiveSession | undefined
