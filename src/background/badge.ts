@@ -67,7 +67,10 @@ async function draw(): Promise<void> {
 
   const stored = await chrome.storage.local.get(['settings', 'activeSession', 'dailyRecords'])
   const settings = stored.settings as TrackingSettings | undefined
-  if (!settings?.showTimeBadge) return show(TITLE, null)
+  // A pause the user chose is shown even with the time turned off, so it is not forgotten.
+  if (!settings?.showTimeBadge) {
+    return settings?.isTrackingPaused ? show(`${TITLE} · paused`, 'pause') : show(TITLE, null)
+  }
 
   const session = stored.activeSession as ActiveSession | undefined
   if (!session || session.isPaused || !session.domain) {

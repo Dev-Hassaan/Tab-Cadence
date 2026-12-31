@@ -41,6 +41,16 @@ describe('toolbar badge', () => {
     expect(worker.state.badge).toBe('')
   })
 
+  it('shows a pause the user chose even with the time turned off', async () => {
+    const worker = await startWorker()
+    await worker.switchTo(worker.openTab('https://youtube.com/watch'))
+
+    await set(worker, { isTrackingPaused: true })
+    expect([worker.state.mark, worker.state.markColor]).toEqual(['pause', GREY])
+    await set(worker, { isTrackingPaused: false })
+    expect(worker.state.mark).toBe('')
+  })
+
   it.each([
     [30, '<1m'],
     [12 * 60, '12m'],
