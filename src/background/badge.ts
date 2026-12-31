@@ -1,5 +1,6 @@
-/** The one place that writes the toolbar icon's badge and hover text. */
+/** The one place that decides the toolbar icon, its badge and its hover text. */
 import type { ActiveSession, DailyRecord, TrackingSettings } from '../types/tracking'
+import { type IconMark, setToolbarIcon } from './icon'
 import { getLocalDateKey } from './time'
 
 const TITLE = 'Tab Cadence'
@@ -47,27 +48,29 @@ function overBudget(record: DailyRecord, domain: string, settings: TrackingSetti
   return null
 }
 
-async function show(text: string, color: string | null, title: string): Promise<void> {
-  if (color) {
-    await chrome.action.setBadgeBackgroundColor({ color })
+/** `error` uses Chrome's larger badge; the time and pause mark are drawn into the icon. */
+async function show(title: string, mark: IconMark | null, error = false): Promise<void> {
+  await setToolbarIcon(mark)
+  if (error) {
+    await chrome.action.setBadgeBackgroundColor({ color: COLOR.error })
     await chrome.action.setBadgeTextColor({ color: '#ffffff' })
   }
-  await chrome.action.setBadgeText({ text })
+  await chrome.action.setBadgeText({ text: error ? '!' : '' })
   await chrome.action.setTitle({ title })
 }
 
 async function draw(): Promise<void> {
   // Read every time: the worker restarts often and would otherwise forget a failed save.
   const { saveError } = await chrome.storage.session.get('saveError')
-  if (saveError) return show('!', COLOR.error, `${TITLE} · your data could not be saved`)
+  if (saveError) return show(`${TITLE} · your data could not be saved`, null, true)
 
   const stored = await chrome.storage.local.get(['settings', 'activeSession', 'dailyRecords'])
   const settings = stored.settings as TrackingSettings | undefined
-  if (!settings?.showTimeBadge) return show('', null, TITLE)
+  if (!settings?.showTimeBadge) return show(TITLE, null)
 
   const session = stored.activeSession as ActiveSession | undefined
   if (!session || session.isPaused || !session.domain) {
-    return show('II', COLOR.notTracking, `${TITLE} · not tracking`)
+    return show(`${TITLE} · not tracking`, { pause: true, color: COLOR.notTracking })
   }
 
   const records = stored.dailyRecords as Record<string, DailyRecord> | undefined
@@ -75,7 +78,7 @@ async function draw(): Promise<void> {
   const seconds = record?.domains[session.domain]?.seconds ?? 0
   const over = record ? overBudget(record, session.domain, settings) : null
   const title = `${session.domain}: ${hoverTime(seconds)}${over ? ` · ${over}` : ''}`
-  await show(badgeTime(seconds), over ? COLOR.overBudget : COLOR.tracking, title)
+  await show(title, { text: badgeTime(seconds), color: over ? COLOR.overBudget : COLOR.tracking })
 }
 
 /** A badge problem must never break tracking or saving, so it is only logged. */
