@@ -1,6 +1,7 @@
 import { LocalFireDepartment } from '@material-symbols-svg/react/rounded/icons/local-fire-department'
 import { PauseCircle } from '@material-symbols-svg/react/rounded/icons/pause-circle'
 import { AnimatePresence, motion } from 'framer-motion'
+import { Badge } from '../../components/ui/badge'
 import { CountUp } from '../../components/motion/CountUp'
 import { Reveal } from '../../components/motion/Reveal'
 import { Rise } from '../../components/motion/Rise'
@@ -79,10 +80,10 @@ export function SummaryCard(props: SummaryCardProps) {
             )}
             <span className="min-w-0 flex-1 truncate font-medium">{activeDomain ?? 'Paused'}</span>
             {activeDomain && (
-              <span className="flex items-center gap-2 tabular-nums">
-                <span className="size-2 rounded-full bg-[var(--tertiary)] motion-safe:animate-pulse" />
+              <Badge className="h-6 gap-1.5 tabular-nums">
+                <span className="size-1.5 rounded-full bg-current motion-safe:animate-pulse" />
                 {formatClock(currentSessionSeconds)}
-              </span>
+              </Badge>
             )}
           </motion.div>
         </AnimatePresence>
