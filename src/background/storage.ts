@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS: TrackingSettings = {
   dailyBudgetMinutes: null,
   siteLimits: {},
   rewardsEnabled: true,
+  showTimeBadge: false,
 }
 
 export const EMPTY_SESSION: ActiveSession = {
@@ -111,6 +112,7 @@ export function sanitizeSettings(
     dailyBudgetMinutes: base.dailyBudgetMinutes,
     siteLimits: { ...base.siteLimits },
     rewardsEnabled: base.rewardsEnabled,
+    showTimeBadge: base.showTimeBadge,
   }
 
   if (!isPlainObject(input)) {
@@ -148,6 +150,10 @@ export function sanitizeSettings(
 
   if (typeof input.trackListening === 'boolean') {
     next.trackListening = input.trackListening
+  }
+
+  if (typeof input.showTimeBadge === 'boolean') {
+    next.showTimeBadge = input.showTimeBadge
   }
 
   if (typeof input.rewardsEnabled === 'boolean') {

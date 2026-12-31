@@ -161,6 +161,7 @@ export function createMockDashboardData(): MockDashboardData {
       dailyBudgetMinutes: 240,
       siteLimits: { 'youtube.com': 30 },
       rewardsEnabled: true,
+      showTimeBadge: false,
     },
     theme: 'system',
   }
