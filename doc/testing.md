@@ -43,6 +43,12 @@ Load `dist/` with **Load unpacked**, then check:
 - [ ] Light and dark both look right, with no white flash
 - [ ] A narrow window still fits without sideways scrolling
 
+**Toolbar badge**
+- [ ] No time shows until **Show Time on the Toolbar Icon** is turned on, and it goes when turned off
+- [ ] `<1m`, `1h24` and `II` fit and are easy to read
+- [ ] Pause, idle, lock and excluded pages show `II`
+- [ ] Passing the daily budget or a site limit turns it orange, and the hover text says why
+
 **Settings and backups**
 - [ ] Idle timeout, pause and excluded sites apply without reloading
 - [ ] Export, clear history, then import brings everything back

@@ -55,7 +55,8 @@ A failed save is noted as `saveError` in `chrome.storage.session`, which empties
     "trackListening": true,
     "dailyBudgetMinutes": 240,
     "siteLimits": { "youtube.com": 30 },
-    "rewardsEnabled": true
+    "rewardsEnabled": true,
+    "showTimeBadge": false
   },
   "badges": { "first-week": "2026-12-07" },
   "theme": "system"
